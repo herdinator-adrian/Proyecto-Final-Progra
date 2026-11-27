@@ -147,32 +147,6 @@ public static class Formatter
 	}
 
 	#region HELPER
-	private static string? FindInBetween(string text, char start, char end, bool includeStartAndEndChars = false)
-	{
-		text = text.Trim();
-		int startIdx = text.IndexOf(start, 0);
-		int endIdx = text.IndexOf(end, text.Length - startIdx - 1);
 
-		if (startIdx == -1) return null;
-		if (startIdx > endIdx) 
-			throw new Exception("The start index is larger than the end index.");
-		
-		string sub = text.Substring(
-			includeStartAndEndChars ? startIdx : startIdx + 1,
-			includeStartAndEndChars ? endIdx - startIdx : endIdx - startIdx - 1
-			);
-
-		return sub;
-	}
-
-	public static string[] SplitDoubleLines(this string text) => Regex.Split(text, @"\r?\n\s*\r?\n")
-			.Where(x => !string.IsNullOrWhiteSpace(x))
-			.Select(x => x.Trim())
-			.ToArray();
-
-	public static string[] SplitLines(this string text) => Regex.Split(text, @"\r?\n")
-			.Where(x => !string.IsNullOrWhiteSpace(x))
-			.Select(x => x.Trim())
-			.ToArray();
 	#endregion
 }

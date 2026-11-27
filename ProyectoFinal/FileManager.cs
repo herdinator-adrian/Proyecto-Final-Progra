@@ -8,7 +8,6 @@ public class FileManager
 		// Crear el archivo.
 		StreamWriter file = File.CreateText(path);
 		file.WriteLine(content);
-		//Console.WriteLine($"Creating file at {path}...");
 		file.Close();
 	}
 
@@ -39,6 +38,11 @@ public class FileManager
 		}
 
 		File.Delete(pathToDelete);
+	}
+
+	public static string[] GetFiles(string path)
+	{
+		return Directory.GetFiles(path, "*.txt", SearchOption.TopDirectoryOnly);
 	}
 
 	#region HELPER

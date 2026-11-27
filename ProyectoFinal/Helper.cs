@@ -1,22 +1,29 @@
 ﻿using System;
+using System.Text.RegularExpressions;
+using static System.Net.Mime.MediaTypeNames;
 
 public static class Helper
 {
-	public static void ToString<T>(this T[] arr) where T : notnull
+	public static int[] ParseToInt(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToInt32(x)).ToArray();
+	public static double[] ParseToDouble(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToDouble(x)).ToArray();
+
+	public static string ToString<T>(this T[] arr, string separator = ",") where T : notnull
 	{
 		string text = "";
-		foreach (T item in arr)
+		for (int i = 0; i < arr.Length; i++)
 		{
-			text += item.ToString() + ",";
+			text += arr[i].ToString();
+			if (i < arr.Length - 1) text += separator;
 		}
+		return text;
 	}
 
-	public static void Print<T>(this T[] arr) where T : notnull
+	public static void Print<T>(this T[] arr, string separator = ",") where T : notnull
 	{
-		Console.WriteLine(arr.ToString());
+		Console.WriteLine(ToString(arr, separator));
 	}
 
-	public static string ToString<T>(this T[,] mat) where T : notnull
+	public static string ToString<T>(this T[,] mat, string separator = ",") where T : notnull
 	{
 		string text = "";
 		for (int f = 0; f < mat.GetLength(0); f++)
@@ -24,7 +31,7 @@ public static class Helper
 			for (int c = 0; c < mat.GetLength(1); c++)
 			{
 				text += mat[f, c].ToString();
-				if (c < mat.GetLength(1) - 1) text += ",";
+				if (c < mat.GetLength(1) - 1) text += separator;
 			}
 			if (f < mat.GetLength(0) - 1) text += "\n";
 		}
@@ -32,8 +39,58 @@ public static class Helper
 		return text;
 	}
 
-	public static void Print<T>(this T[,] mat) where T : notnull
+	public static void Print<T>(this T[,] mat, string separator = ",") where T : notnull
 	{
-		Console.WriteLine(mat.ToString());
+		Console.WriteLine(ToString(mat, separator));
+	}
+
+	public static T[][] MatrixToArrayOfArrays<T>(this T[,] mat)
+	{
+		T[][] arr = new T[mat.GetLength(0)][];
+		for (int f = 0; f < mat.GetLength(0); f++)
+		{
+			T[] insideArr = new T[mat.GetLength(1)];
+			for (int c = 0; c < mat.GetLength(1); c++)
+			{
+				insideArr[c] = mat[f, c];
+			}
+			arr[f] = insideArr;
+		}
+		return arr;
+	}
+
+	public static string FindInBetween(this string text, char start, char end, bool includeStartAndEndChars = false)
+	{
+		text = text.Trim();
+		int startIdx = text.IndexOf(start, 0);
+		int endIdx = text.IndexOf(end, text.Length - startIdx - 1);
+
+		if (startIdx == -1) return "";
+		if (startIdx > endIdx)
+			throw new Exception("The start index is larger than the end index.");
+
+		string sub = text.Substring(
+			includeStartAndEndChars ? startIdx : startIdx + 1,
+			includeStartAndEndChars ? endIdx - startIdx : endIdx - startIdx - 1
+			);
+
+		return sub;
+	}
+
+	public static string[] SplitDoubleLines(this string text) => Regex.Split(text, @"\r?\n\s*\r?\n")
+			.Where(x => !string.IsNullOrWhiteSpace(x))
+			.Select(x => x.Trim())
+			.ToArray();
+
+	public static string[] SplitLines(this string text) => Regex.Split(text, @"\r?\n")
+			.Where(x => !string.IsNullOrWhiteSpace(x))
+			.Select(x => x.Trim())
+			.ToArray();
+
+	public static string Capitalize(this string text)
+	{
+		if (string.IsNullOrEmpty(text)) return text;
+
+		return char.ToUpper(text[0]) + text.Substring(1);
 	}
 }
