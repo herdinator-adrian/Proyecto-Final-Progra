@@ -2,7 +2,7 @@
 using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
-using System.Xml.Linq;
+using ProyectoFinal.Handling.Logs;
 
 namespace ProyectoFinal.Handling;
 
@@ -13,7 +13,11 @@ public struct Command
 	public string example;
 	public required int minArgs, maxArgs;
 	public required string argsDescription;
-	public required Action<string[]> Action;
+	public required Action<Command, string[]> Action;
+
+	public Command()
+	{
+	}
 
 	public bool AllowedArgsCount(string[] args) => AllowedArgsCount(args.Length);
 	public bool AllowedArgsCount(int args) => (minArgs == 0 && maxArgs == 0) || (minArgs <= args && args <= maxArgs);
@@ -146,6 +150,20 @@ public static class Commands
 			}
 		},
 		{
+			"logs", new Command
+			{
+				name = "logs",
+				description = "Muestra los últimos cambios que se han hecho a la base de datos con fecha y hora.",
+				minArgs = 0,
+				maxArgs = 1,
+				argsDescription = """
+				ultimosCambiosAMostrar - (opcional) [entero] (e.g. 5) {Mostrará los últimas n cambios.}
+				""",
+				example = "logs 5",
+				Action = Logs,
+			}
+		},
+		{
 			"help", new Command
 			{
 				name = "help",
@@ -189,7 +207,7 @@ public static class Commands
 		}
 
 
-		command.Action?.Invoke(args);
+		command.Action?.Invoke(command, args);
 		try
 		{
 			//command.Action?.Invoke(args);
@@ -201,7 +219,7 @@ public static class Commands
 		}
 	}
 
-	private static void Create(string[] args)
+	private static void Create(Command command, string[] args)
 	{
 		DataType[] dataTypes = Inventory.ParseDataTypes(args[1]);
 
@@ -214,10 +232,10 @@ public static class Commands
 
 		Inventory.NewTable(args[0], dataTypes);
 
-		Console.WriteLine($"Nueva tabla con nombre de \"{args[0]}\" creada.");
+		LogManager.AddLog(command, $"Nueva tabla con nombre de \"{args[0]}\" creada.");
 	}
 
-	private static void Override(string[] args)
+	private static void Override(Command command, string[] args)
 	{
 		if (!Formatter.WriteYesNoQuestion("Esta acción borrará los datos de la tabla y los reemplazará por completo con los datos dados. ¿Desea continuar?")) 
 			return;
@@ -228,10 +246,10 @@ public static class Commands
 
 		Inventory.OverrideData(args[0], data);
 
-		Console.WriteLine($"Datos reemplazados a \"{args[0]}\" de forma exitosa.");
+		LogManager.AddLog(command, $"Datos reemplazados a \"{args[0]}\" de forma exitosa.");
 	}
 
-	private static void AddData(string[] args)
+	private static void AddData(Command command, string[] args)
 	{
 		DataType[] dataTypes = Inventory.GetDataType(args[0]);
 
@@ -239,10 +257,10 @@ public static class Commands
 
 		Inventory.AddData(args[0], data);
 
-		Console.WriteLine($"Datos añadidos a \"{args[0]}\" de forma exitosa.");
+		LogManager.AddLog(command, $"Datos ({string.Join(" ", args[1..])}) añadidos a \"{args[0]}\" de forma exitosa.");
 	}
 
-	private static void Update(string[] args)
+	private static void Update(Command command, string[] args)
 	{
 		DataType[] dataTypes = Inventory.GetDataType(args[0]);
 		int row = args[2].ParseToInt();
@@ -250,10 +268,10 @@ public static class Commands
 
 		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].ConvertDataByDataType(args[1]), row, col);
 
-		Console.WriteLine($"Dato \"{pastVal.ToString()}\" cambiado a \"{newVal.ToString()}\" en la posición ({col},{row}) en la tabla \"{args[0]}\" de forma exitosa.");
+		LogManager.AddLog(command, $"Dato \"{pastVal.ToString()}\" cambiado a \"{newVal.ToString()}\" en la posición ({col},{row}) en la tabla \"{args[0]}\" de forma exitosa.");
 	}
 
-	public static void Show(string[] args)
+	private static void Show(Command command, string[] args)
 	{
 		int[] columnsToPass = { };
 		if (args.Length >= 3)
@@ -266,14 +284,14 @@ public static class Commands
 		Inventory.PrintTable(args[0], rowsToShow, columnsToPass);
 	}
 
-	public static void Search(string[] args)
+	private static void Search(Command command, string[] args)
 	{
 		DataType[] dataTypes = Inventory.GetDataType(args[0]);
 
 		ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
 		int colIndex = args[3].ParseToInt();
 
-		(int[] rows, object[,] data) = dataTypes[colIndex] switch
+		(int[] rowsIndexCol, object[,] data) = dataTypes[colIndex] switch
 		{
 			DataType.INT => Inventory.Search(args[0], args[2].ParseToInt(), colIndex, comparison),
 			DataType.STRING => Inventory.Search(args[0], args[2], colIndex, comparison),
@@ -283,24 +301,13 @@ public static class Commands
 			_ => throw new ArgumentException("Tipo de dato no soportado.")
 		};
 
-		object[,] dataWithRows = new object[data.GetLength(0), data.GetLength(1) + 1];
-		for (int c = 0; c <= data.GetLength(1); c++)
-		{
-			for (int r = 0; r < data.GetLength(0); r++)
-			{
-				if (c == data.GetLength(1))
-					dataWithRows[r, c] = rows[r];
-				else
-					dataWithRows[r, c] = data[r, c];
-			}
-		}
-		
+		object[,] dataWithRows = data.AppendColumn<int>(rowsIndexCol);
 
 		Formatter.WriteLine("La última columna añadida representa la posición del valor en las filas. La posición de la columna fue " + colIndex);
 		Inventory.PrintData(dataWithRows);
 	}
 
-	public static void Tables(string[] args)
+	private static void Tables(Command command, string[] args)
 	{
 		Console.WriteLine();
 
@@ -317,19 +324,30 @@ public static class Commands
 		Console.WriteLine();
 	}
 
-	public static void Help(string[] args)
+	private static void Logs(Command command, string[] args)
 	{
 		if (args.Length == 1)
 		{
-			if (_commands.TryGetValue(args[0], out Command command))
+			LogManager.ShowLogs(args[0].ParseToInt());
+			return;
+		}
+			
+		LogManager.ShowLogs();
+	}
+
+	public static void Help(Command command, string[] args)
+	{
+		if (args.Length == 1)
+		{
+			if (_commands.TryGetValue(args[0], out Command c))
 			{
-				Formatter.WriteSubtitle(command.name);
-				Formatter.WriteLine(command.description);
+				Formatter.WriteSubtitle(c.name);
+				Formatter.WriteLine(c.description);
 				Formatter.DrawLine();
 				Formatter.WriteLine("Argumentos:");
-				Formatter.WriteLine(command.argsDescription);
+				Formatter.WriteLine(c.argsDescription);
 				Formatter.DrawLine();
-				Formatter.WriteLine($"	[Ejemplo]: {command.example}");
+				Formatter.WriteLine($"	[Ejemplo]: {c.example}");
 			}
 			else
 			{
@@ -364,10 +382,10 @@ public static class Commands
 		Formatter.WriteSubtitle("Comandos");
 		Formatter.WriteLine("Para ver más detalles de un comando en específico, escribe help {comando}");
 		Formatter.DrawLine();
-		foreach (Command command in _commands.Values)
+		foreach (Command c in _commands.Values)
 		{
-			Formatter.WriteLine($"[{command.name}] - {command.description}");
-			Formatter.WriteLine($"	Ejemplo: {command.example}");
+			Formatter.WriteLine($"[{c.name}] - {c.description}");
+			Formatter.WriteLine($"	Ejemplo: {c.example}");
 		}
 	}
 
