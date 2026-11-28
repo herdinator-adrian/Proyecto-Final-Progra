@@ -8,6 +8,7 @@ public struct Command
 {
 	public required string name;
 	public required string description;
+	public string example;
 	public required int minArgs, maxArgs;
 	public required string argsDescription;
 	public required Action<string[]> Action;
@@ -29,9 +30,11 @@ public static class Commands
 				minArgs = 2,
 				maxArgs = 2,
 				argsDescription = """
-				nombre [texto] (e.g. productos)
-				tiposDeDato [tipos de dato] (e.g. int,string,bool,decimal,datetime...)
+				nombre - [texto] (e.g. productos)
+
+				tiposDeDato - [tipos de dato] (e.g. int,string,bool,decimal,datetime...)
 				""",
+				example = "create products int,string,decimal",
 				Action = Create,
 			}
 		},
@@ -43,10 +46,13 @@ public static class Commands
 				minArgs = 2,
 				maxArgs = 100,
 				argsDescription = """
-				nombre [texto] (e.g. productos)
-				datos [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...)
+				nombre - [texto] (e.g. productos)
+
+				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...)
+
 				Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).
 				""",
+				example = "add products 0,1.0,Ramírez 1,1.5,González",
 				Action = AddData,
 			}
 		},
@@ -54,16 +60,20 @@ public static class Commands
 			"search", new Command
 			{
 				name = "search",
-				description = "Busca de forma específica una fila en una tabla.",
-				minArgs = 1,
-				maxArgs = 3,
+				description = "Busca de forma específica una fila en una tabla. Se lee un valor que se comparará con los valores de una columna, determinada por un índice.",
+				minArgs = 4,
+				maxArgs = 4,
 				argsDescription = """
 				nombre [texto] (e.g. productos)
-				índiceDeColumna [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
-				comparación [comparación] (e.g. > (mayor), < (menor a), =...) {Determinará cómo se comparará el valor para comparar con los datos de la columna elegida.}
-				valorParaComparar [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
+
+				comparación - [comparación] (e.g. > (mayor), < (menor a), = (igual), != (diferente de)...) {Determinará cómo se comparará el valor para comparar con los datos de la columna elegida.}
+
+				valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
+
+				índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
 				""",
-				Action = Show,
+				example = "search products == computadoras 1",
+				Action = Search,
 			}
 		},
 		{
@@ -74,11 +84,14 @@ public static class Commands
 				minArgs = 1,
 				maxArgs = 3,
 				argsDescription = """
-				nombre [texto] (e.g. productos)
-				ultimasFilasAMostrar [entero] (e.g. 5) {Mostrará las últimas n filas.}
-				columnasAMostrar [lista] (e.g. 0,2,3...)
+				nombre - [texto] (e.g. productos)
+
+				ultimasFilasAMostrar - (opcional) [entero] (e.g. 5) {Mostrará las últimas n filas.}
+
+				columnasAMostrar - (opcional) [lista] (e.g. 0,2,3...)
 				
 				""",
+				example = "show products 2,3",
 				Action = Show,
 			}
 		},
@@ -92,6 +105,7 @@ public static class Commands
 				argsDescription = """
 				No necesita argumentos.
 				""",
+				example = "tables",
 				Action = Tables,
 			}
 		},
@@ -103,8 +117,9 @@ public static class Commands
 				minArgs = 0,
 				maxArgs = 1,
 				argsDescription = """
-				comando [texto] (e.g. create)
+				comando - (opcional) [texto] (e.g. create)
 				""",
+				example = "help create",
 				Action = Help,
 			}
 		},
@@ -174,70 +189,49 @@ public static class Commands
 
 	public static void Show(string[] args)
 	{
-		Console.WriteLine();
-
-		Formatter.WriteSubtitle(args[0].Capitalize());
-
-		object[,] data = Inventory.GetData(args[0]);
-
 		int[] columnsToPass = { };
 		if (args.Length >= 3)
-			columnsToPass = args[2].ParseToInt();
+			columnsToPass = args[2].ParseArrayToInt();
 
-		int rowsToShow = data.GetLength(0); 
+		int rowsToShow = 100; 
 		if (args.Length >= 2) 
-			rowsToShow = Convert.ToInt32(args[1]);
+			rowsToShow = args[1].ParseToInt();
 
+		Inventory.PrintTable(args[0], rowsToShow, columnsToPass);
+	}
+
+	public static void Search(string[] args)
+	{
 		DataType[] dataTypes = Inventory.GetDataType(args[0]);
 
-		int[] columnLengths = new int[data.GetLength(1)];
+		ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
+		int colIndex = args[3].ParseToInt();
 
-		for (int c = 0; c < data.GetLength(1); c++)
+		(int[] rows, object[,] data) = dataTypes[colIndex] switch
 		{
-			if (columnsToPass.Contains(c)) continue;
+			DataType.INT => Inventory.Search(args[0], args[2].ParseToInt(), colIndex, comparison),
+			DataType.STRING => Inventory.Search(args[0], args[2], colIndex, comparison),
+			DataType.DECIMAL => Inventory.Search(args[0], args[2].ParseToDouble(), colIndex, comparison),
+			DataType.BOOL => Inventory.Search(args[0], args[2].ParseToBool(), colIndex, comparison),
+			DataType.DATETIME => Inventory.Search(args[0], DateTime.Parse(args[2]), colIndex, comparison),
+			_ => throw new ArgumentException("Tipo de dato no soportado.")
+		};
 
-			columnLengths[c] = dataTypes[c].ToString()!.Length;
-
+		object[,] dataWithRows = new object[data.GetLength(0), data.GetLength(1) + 1];
+		for (int c = 0; c <= data.GetLength(1); c++)
+		{
 			for (int r = 0; r < data.GetLength(0); r++)
 			{
-				int size = data[r, c].ToString()!.Length;
-
-				if (columnLengths[c] < size)
-					columnLengths[c] = size;
+				if (c == data.GetLength(1))
+					dataWithRows[r, c] = rows[r];
+				else
+					dataWithRows[r, c] = data[r, c];
 			}
 		}
 		
-		WriteColumnData(dataTypes);
 
-		Console.WriteLine();
-		//Console.WriteLine(new string('-', columnLengths.Sum() + 3 * (columnLengths.Length - columnsToPass.Length)));
-
-		object[][] arrOfArrs = data.MatrixToArrayOfArrays();
-		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
-		{
-			Console.WriteLine();
-			WriteColumnData(arrOfArrs[r]);
-		}
-
-		void WriteColumnData<T>(T[] d) where T : notnull
-		{
-			for (int c = 0; c < d.Length; c++)
-			{
-				if (columnsToPass.Contains(c)) continue;
-
-				if (columnLengths[c] < d[c].ToString()!.Length)
-				{
-					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {d[c].ToString()!.Length}");
-					break;
-				}
-
-				string spaces = new string(' ', columnLengths[c] - d[c].ToString()!.Length);
-
-				Console.Write($"| {d[c].ToString()!} {spaces}");
-			}
-		}
-
-		Console.WriteLine();
+		Formatter.WriteLine("La última columna añadida representa la posición del valor en las filas. La posición de la columna fue " + colIndex);
+		Inventory.PrintData(dataWithRows);
 	}
 
 	public static void Tables(string[] args)
@@ -248,19 +242,10 @@ public static class Commands
 		for (int i = 0; i < files.Length; i++)
 		{
 			string file = Path.GetFileName(files[i]);
-			try
-			{
-				DataType[] dataTypes = Inventory.GetDataType(file);
+			DataType[] dataTypes = Inventory.GetDataType(file);
 
-				Console.WriteLine($"  |- {file}  {dataTypes.ToString<DataType>()}");
-				if (i < files.Length - 1) Console.WriteLine("  |");
-			}
-			catch
-			{
-				continue;
-			}
-
-			
+			Console.WriteLine($"  |- {file}  {dataTypes.ToString<DataType>()}");
+			if (i < files.Length - 1) Console.WriteLine("  |");
 		}
 
 		Console.WriteLine();
@@ -277,6 +262,8 @@ public static class Commands
 				Formatter.DrawLine();
 				Formatter.WriteLine("Argumentos:");
 				Formatter.WriteLine(command.argsDescription);
+				Formatter.DrawLine();
+				Formatter.WriteLine($"	[Ejemplo]: {command.example}");
 			}
 			else
 			{
@@ -288,14 +275,23 @@ public static class Commands
 		Formatter.WriteSubtitle("Tipos de datos");
 		Formatter.WriteLine("""
 		- int: números enteros. 
+
 			Ejemplo: 12
+
 		- string: cadena de texto. 
+
 			Ejemplo: Hola
+
 		- decimal: números decimales 
+
 			Ejemplo: 4.5
+
 		- bool: valores booleanos. 
+
 			Ejemplo: true o false
+
 		- datetime: fecha y hora. 
+
 			Ejemplo: 
 		""");
 
@@ -304,7 +300,8 @@ public static class Commands
 		Formatter.DrawLine();
 		foreach (Command command in _commands.Values)
 		{
-			Formatter.WriteLine($"{command.name} - {command.description}");
+			Formatter.WriteLine($"[{command.name}] - {command.description}");
+			Formatter.WriteLine($"	Ejemplo: {command.example}");
 		}
 	}
 

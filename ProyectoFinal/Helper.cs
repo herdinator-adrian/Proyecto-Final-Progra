@@ -4,8 +4,40 @@ using static System.Net.Mime.MediaTypeNames;
 
 public static class Helper
 {
-	public static int[] ParseToInt(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToInt32(x)).ToArray();
-	public static double[] ParseToDouble(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToDouble(x)).ToArray();
+	public static int ParseToInt(this string text)
+	{
+		try { return int.Parse(text); }
+		catch { throw new FormatException("No se pudo convertir el texto a int."); }
+	}
+	public static double ParseToDouble(this string text)
+	{
+		try { return double.Parse(text); }
+		catch { throw new FormatException("No se pudo convertir el texto a double."); }
+	}
+	public static bool ParseToBool(this string text)
+	{
+		try { return bool.Parse(text); }
+		catch { throw new FormatException("No se pudo convertir el texto a bool."); }
+	}
+	public static int[] ParseArrayToInt(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToInt32(x)).ToArray();
+	public static double[] ParseArrayToDouble(this string text, string separator = ",") => text.Split(separator, StringSplitOptions.TrimEntries).Select(x => Convert.ToDouble(x)).ToArray();
+
+	public static T[] ParseToEnum<T>(this string text, string separator = ",") where T : struct, Enum
+	{
+		string[] splits = text.Split(separator, StringSplitOptions.RemoveEmptyEntries);
+		T[] e = new T[splits.Length];
+
+		for (int i = 0; i < splits.Length; i++)
+		{
+			if (!Enum.TryParse(splits[i].Trim(), true, out T parsed) || !Enum.IsDefined(parsed))
+			{
+				throw new ArgumentException($"El formato de {typeof(T).ToString()}, en \"{splits[i].ToUpper()}\" está incorrecto.");
+			}
+			e[i] = parsed;
+		}
+
+		return e;
+	}
 
 	public static string ToString<T>(this T[] arr, string separator = ",") where T : notnull
 	{
@@ -44,7 +76,7 @@ public static class Helper
 		Console.WriteLine(ToString(mat, separator));
 	}
 
-	public static T[][] MatrixToArrayOfArrays<T>(this T[,] mat)
+	public static T[][] ToArrayOfArrays<T>(this T[,] mat)
 	{
 		T[][] arr = new T[mat.GetLength(0)][];
 		for (int f = 0; f < mat.GetLength(0); f++)
@@ -57,6 +89,22 @@ public static class Helper
 			arr[f] = insideArr;
 		}
 		return arr;
+	}
+	
+	public static T[,] ToMatrix<T>(this T[][] arr)
+	{
+		if (arr.Length == 0) return new T[,] { };
+
+		T[,] data = new T[arr.Length, arr[0].Length];
+
+		for (int r = 0; r < data.GetLength(0); r++)
+		{
+			for (int c = 0; c < data.GetLength(1); c++)
+			{
+				data[r, c] = arr[r][c];
+			}
+		}
+		return data;
 	}
 
 	public static string FindInBetween(this string text, char start, char end, bool includeStartAndEndChars = false)

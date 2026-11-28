@@ -1,18 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Reflection.Metadata;
-using System.Xml.Linq;
-using static System.Runtime.InteropServices.JavaScript.JSType;
-
-public enum DataType
-{
-	INT,
-	STRING,
-	DECIMAL,
-	DATETIME,
-}
-
-public class Inventory
+﻿public class Inventory
 {
 	private const string dataPath = "data";
 	private static string GetPath(string path) => Path.Combine(dataPath, path);
@@ -157,26 +143,26 @@ public class Inventory
 	/// </summary>
 	/// <typeparam name="T"></typeparam>
 	/// <param name="name"></param>
-	/// <param name="index"></param>
+	/// <param name="colIndex"></param>
 	/// <returns></returns>
 	/// <exception cref="ArgumentException"></exception>
 	/// <exception cref="Exception"></exception>
-	public static T[] GetColumn<T>(string name, int index)
+	public static T[] GetColumn<T>(string name, int colIndex)
 	{
 		object[,] table = GetData(name);
 
-		if (0 > index || index > table.GetLength(1))
-			throw new ArgumentException($"El índice {index} en columnas está fuera de rango en la tabla {name}.");
+		if (0 > colIndex || colIndex > table.GetLength(1))
+			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
 
-		Type dataType = GetTypeByDataType(GetDataType(name)[index]);
+		Type dataType = GetDataType(name)[colIndex].GetTypeByDataType();
 
 		if (dataType != typeof(T))
-			throw new Exception($"El tipo dado {typeof(T).ToString()} no coincide con la del índice dado, {index}, de la tabla seleccionada {name}: {dataType.ToString()}");
+			throw new Exception($"El tipo dado {typeof(T).ToString()} no coincide con la del índice dado, {colIndex}, de la tabla seleccionada {name}: {dataType.ToString()}");
 
-		T[] values = new T[table.GetLength(1)];
-		for (int c = 0;  c < table.GetLength(1); c++)
+		T[] values = new T[table.GetLength(0)];
+		for (int r = 0;  r < table.GetLength(0); r++)
 		{
-			values[c] = (T) table[index, c];
+			values[r] = (T) table[r, colIndex];
 		}
 
 		return values;
@@ -204,7 +190,7 @@ public class Inventory
 
 		for (int c = 0; c < data.Length; c++)
 		{
-			data[c] = ConvertDataByDataType(dataTypes[c], elementsInRow[c].Trim());
+			data[c] = dataTypes[c].ConvertDataByDataType(elementsInRow[c].Trim());
 		}
 
 		return data;
@@ -243,7 +229,7 @@ public class Inventory
 
 			for (int c = 0; c < data.GetLength(1); c++)
 			{
-				data[r, c] = ConvertDataByDataType(dataTypes[c], elementsInRow[c].Trim());
+				data[r, c] = dataTypes[c].ConvertDataByDataType(elementsInRow[c].Trim());
 			}
 		}
 
@@ -284,22 +270,7 @@ public class Inventory
 	/// <param name="text"></param>
 	/// <returns></returns>
 	/// <exception cref="ArgumentException"></exception>
-	public static DataType[] ParseDataTypes(string text)
-	{
-		string[] splits = text.Split(",", StringSplitOptions.RemoveEmptyEntries);
-		DataType[] dataTypes = new DataType[splits.Length];
-
-		for (int i = 0; i < splits.Length; i++)
-		{
-			if (!Enum.TryParse(splits[i].Trim().ToUpper(), out DataType dataType))
-			{
-				throw new ArgumentException($"El formato de los tipos de dato \"{splits[i].ToUpper()}\" está incorrecto. Trata de separarlos por comas como: int,string,bool,float,datetime");
-			}
-			dataTypes[i] = dataType;
-		}
-
-		return dataTypes;
-	}
+	public static DataType[] ParseDataTypes(string text) => text.ParseToEnum<DataType>();
 
 	/// <summary>
 	/// Gets the data types of the columns of a file.
@@ -331,10 +302,148 @@ public class Inventory
 		return dataTypes;
 	}
 
+	/// <summary>
+	/// Compares the data of a column in a table with a comparison operator a value and returns the data along with the row numbers.
+	/// </summary>
+	/// <typeparam name="T"></typeparam>
+	/// <param name="name"></param>
+	/// <param name="value"></param>
+	/// <param name="columnIndex"></param>
+	/// <param name="comparison"></param>
+	/// <returns></returns>
+	/// <exception cref="Exception"></exception>
+	public static (int[] rows, object[,] filteredData) Search<T>(string name, T value, int columnIndex, ComparisonOperators comparison = ComparisonOperators.EQUAL)
+	{
+		List<int> rows = new List<int>();
+		List<object[]> findings = new List<object[]>();
+		T[] column = GetColumn<T>(name, columnIndex);
+
+		for (int r = 0; r < column.Length; r++)
+		{
+			if (column[r].Compare<T>(value, comparison))
+			{
+				rows.Add(r);
+				findings.Add(GetRow(name, r));
+			}
+		}
+
+		if (findings.Count == 0) throw new Exception($"No se encontraron valores del valor {value} en la columna {columnIndex} de la tabla {name}.");
+
+		object[,] data = findings.ToArray().ToMatrix();
+
+		return (rows.ToArray(), data);
+	}
+
+	/// <summary>
+	/// Prints a data table.
+	/// </summary>
+	/// <param name="name"></param>
+	/// <param name="rowsToShow"></param>
+	/// <param name="columnsToPass"></param>
+	public static void PrintTable(string name, int rowsToShow = 1000, int[]? columnsToPass = null)
+	{
+		Console.WriteLine();
+		Formatter.WriteSubtitle(name.Capitalize());
+
+		object[,] data = GetData(name);
+
+		DataType[] dataTypes = GetDataType(name);
+
+		int[] columnLengths = new int[data.GetLength(1)];
+
+		for (int c = 0; c < data.GetLength(1); c++)
+		{
+			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
+
+			columnLengths[c] = dataTypes[c].ToString()!.Length;
+
+			for (int r = 0; r < data.GetLength(0); r++)
+			{
+				int size = data[r, c].ToString()!.Length;
+
+				if (columnLengths[c] < size)
+					columnLengths[c] = size;
+			}
+		}
+
+		WriteColumnData(dataTypes);
+
+		Console.WriteLine();
+		//Console.WriteLine(new string('-', columnLengths.Sum() + 3 * (columnLengths.Length - columnsToPass.Length)));
+
+		object[][] arrOfArrs = data.ToArrayOfArrays();
+		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
+		{
+			Console.WriteLine();
+			WriteColumnData(arrOfArrs[r]);
+		}
+
+		void WriteColumnData<T>(T[] d) where T : notnull
+		{
+			for (int c = 0; c < d.Length; c++)
+			{
+				if (columnsToPass != null && columnsToPass.Contains(c)) continue;
+
+				if (columnLengths[c] < d[c].ToString()!.Length)
+				{
+					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {d[c].ToString()!.Length}");
+					break;
+				}
+
+				string spaces = new string(' ', columnLengths[c] - d[c].ToString()!.Length);
+
+				Console.Write($"| {d[c].ToString()!} {spaces}");
+			}
+		}
+
+		Console.WriteLine();
+	}
+
+	/// <summary>
+	/// Prints a matrixes data.
+	/// </summary>
+	/// <param name="data"></param>
+	public static void PrintData(object[,] data)
+	{
+		int[] columnLengths = new int[data.GetLength(1)];
+
+		for (int c = 0; c < data.GetLength(1); c++)
+		{
+			for (int r = 0; r < data.GetLength(0); r++)
+			{
+				int size = data[r, c].ToString()!.Length;
+
+				if (columnLengths[c] < size)
+					columnLengths[c] = size;
+			}
+		}
+
+		Console.WriteLine();
+
+		for (int r = 0; r < data.GetLength(0); r++)
+		{
+			Console.WriteLine();
+			for (int c = 0; c < data.GetLength(1); c++)
+			{
+				if (columnLengths[c] < data[r, c].ToString()!.Length)
+				{
+					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {data[r, c].ToString()!.Length}");
+					break;
+				}
+
+				string spaces = new string(' ', columnLengths[c] - data[r, c].ToString()!.Length);
+
+				Console.Write($"| {data[r, c].ToString()!} {spaces}");
+			}
+		}
+
+		Console.WriteLine();
+	}
+
 	#region HELPER
 
 	/// <summary>
-	/// Compares if the types of a data row is equal as the data type row.
+	/// Compares if the types of a data row is equal to the data type row.
 	/// </summary>
 	/// <param name="dataType"></param>
 	/// <param name="row"></param>
@@ -348,13 +457,20 @@ public class Inventory
 
 		for (int c = 0; c < row.Length; c++)
 		{
-			//Console.WriteLine($"Se comparará \"{GetTypeByDataType(dataType[c])}\" con \"{row[c].GetType()}\"");
-			if (GetTypeByDataType(dataType[c]) != row[c].GetType()) return false;
+			//Console.WriteLine($"Se comparará \"{GetTypeByDataType(dataType[c])}\" con \"{row[c].GetType}\"");
+			if (dataType[c].GetTypeByDataType() != row[c].GetType()) return false;
 		}
 
 		return true;
 	}
 	
+	/// <summary>
+	/// Compares if the types of a data table are equal to the data type row.
+	/// </summary>
+	/// <param name="dataType"></param>
+	/// <param name="table"></param>
+	/// <returns></returns>
+	/// <exception cref="ArgumentException"></exception>
 	private static bool IsMatrixDataType(DataType[] dataType, object[,] table)
 	{
 		if (dataType.Length != table.GetLength(1))
@@ -371,49 +487,15 @@ public class Inventory
 				//Convert float to double to prevent type missmatch
 				if (type == typeof(float)) type = typeof(double);
 
-				if (GetTypeByDataType(dataType[c]) != type)
+				if (dataType[c].GetTypeByDataType() != type)
 				{
-					Console.WriteLine($"\"{GetTypeByDataType(dataType[c])}\" no coincide con \"{table[r, c].GetType()}\"");
+					Console.WriteLine($"\"{dataType[c].GetTypeByDataType()}\" no coincide con \"{table[r, c].GetType()}\"");
 					return false;
 				}
 			}
 		}
 
 		return true;
-	}
-
-	private static Type GetTypeByDataType(DataType dataType)
-	{
-		Type expectedType = dataType switch
-		{
-			DataType.INT => typeof(int),
-			DataType.STRING => typeof(string),
-			DataType.DECIMAL => typeof(double),
-			DataType.DATETIME => typeof(DateTime),
-			_ => throw new ArgumentException("Tipo de dato desconocido." +
-			" El tipo de dato no está registrado como posible dato a guardar en una tabla.")
-		};
-		return expectedType;
-	}
-
-	private static object ConvertDataByDataType(DataType dataType, string data)
-	{
-		switch (dataType)
-		{
-			case DataType.INT:
-				if (int.TryParse(data, out int intN)) return intN;
-				break;
-			case DataType.STRING:
-				return data;
-			case DataType.DECIMAL:
-				if (float.TryParse(data, out float floatN)) return (double)floatN;
-				if (double.TryParse(data, out double doubleN)) return doubleN;
-				break;
-			case DataType.DATETIME:
-				break;
-		}
-
-		throw new ArgumentException($"Los datos en la cadena de tipo \"{data.GetType()}\" \"{data}\" no coincide con el tipo de dato dado {dataType.ToString()}.");
 	}
 
 	#endregion
