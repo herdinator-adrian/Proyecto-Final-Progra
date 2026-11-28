@@ -1,6 +1,4 @@
 <Solution>
-  <Folder Name="/Elementos de la solución/">
-    <File Path="DataTypes.cs" />
-  </Folder>
+  <Folder Name="/Elementos de la solución/" />
   <Project Path="ProyectoFinal/ProyectoFinal.csproj" />
 </Solution>

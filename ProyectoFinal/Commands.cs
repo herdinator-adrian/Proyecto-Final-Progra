@@ -2,6 +2,7 @@
 using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
+using System.Xml.Linq;
 
 namespace ProyectoFinal.Handling;
 
@@ -35,8 +36,24 @@ public static class Commands
 
 				tiposDeDato - [tipos de dato] (e.g. int,string,bool,decimal,datetime...)
 				""",
-				example = "create products int,string,decimal",
+				example = "create users int,string,decimal",
 				Action = Create,
+			}
+		},
+		{
+			"override", new Command
+			{
+				name = "override",
+				description = "Reemplaza completamente los datos de una tabla con otros.",
+				minArgs = 2,
+				maxArgs = 2,
+				argsDescription = """
+				nombre - [texto] (e.g. productos)
+
+				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...) {Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).}
+				""",
+				example = "override users 0,1.0,Ramírez 1,1.5,González",
+				Action = Override,
 			}
 		},
 		{
@@ -49,12 +66,30 @@ public static class Commands
 				argsDescription = """
 				nombre - [texto] (e.g. productos)
 
-				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...)
-
-				Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).
+				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...) {Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).}
 				""",
-				example = "add products 0,1.0,Ramírez 1,1.5,González",
+				example = "add users 0,1.0,Ramírez 1,1.5,González",
 				Action = AddData,
+			}
+		},
+		{
+			"update", new Command
+			{
+				name = "update",
+				description = "Reemplaza el valor de un dato, determinado con el índice de fila y columna, por uno dado. El valor dado tiene que ser del mismo tipo que el de la columna.",
+				minArgs = 4,
+				maxArgs = 4,
+				argsDescription = """
+				nombre - [texto] (e.g. productos)
+
+				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...) {Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).}
+
+				fila - [entero] (e.g. 0 a rango de filas)
+
+				columna - [entero] (e.g. 0 a rango de columnas)
+				""",
+				example = "update users Ramírez 1 2",
+				Action = Update,
 			}
 		},
 		{
@@ -135,7 +170,7 @@ public static class Commands
 			return;
 		}
 
-		Console.WriteLine($"\"{command}\" is not a command.");
+		Console.WriteLine($"\"{commandKey}\" is not a command.");
 	}
 
 	private static void CommandMiddleware(Command command, string[] args)
@@ -168,24 +203,54 @@ public static class Commands
 
 	private static void Create(string[] args)
 	{
-		string[] splits = args[1].Split(",");
-
 		DataType[] dataTypes = Inventory.ParseDataTypes(args[1]);
+
+		if (Inventory.TableExists(args[0]))
+		{
+			Console.WriteLine($"Ya hay una tabla con el nombre de {args[0]}.");
+
+			if (!Formatter.WriteYesNoQuestion("¿Desea reescribirlo?")) return;
+		}
 
 		Inventory.NewTable(args[0], dataTypes);
 
 		Console.WriteLine($"Nueva tabla con nombre de \"{args[0]}\" creada.");
 	}
 
+	private static void Override(string[] args)
+	{
+		if (!Formatter.WriteYesNoQuestion("Esta acción borrará los datos de la tabla y los reemplazará por completo con los datos dados. ¿Desea continuar?")) 
+			return;
+
+		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+
+		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
+
+		Inventory.OverrideData(args[0], data);
+
+		Console.WriteLine($"Datos reemplazados a \"{args[0]}\" de forma exitosa.");
+	}
+
 	private static void AddData(string[] args)
 	{
 		DataType[] dataTypes = Inventory.GetDataType(args[0]);
 
-		object[,] matrix = Inventory.ParseMatrix(dataTypes, args[1..]);
+		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
 
-		Inventory.AddData(args[0], matrix);
+		Inventory.AddData(args[0], data);
 
 		Console.WriteLine($"Datos añadidos a \"{args[0]}\" de forma exitosa.");
+	}
+
+	private static void Update(string[] args)
+	{
+		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		int row = args[2].ParseToInt();
+		int col = args[3].ParseToInt();
+
+		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].ConvertDataByDataType(args[1]), row, col);
+
+		Console.WriteLine($"Dato \"{pastVal.ToString()}\" cambiado a \"{newVal.ToString()}\" en la posición ({col},{row}) en la tabla \"{args[0]}\" de forma exitosa.");
 	}
 
 	public static void Show(string[] args)

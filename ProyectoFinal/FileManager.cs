@@ -48,7 +48,7 @@ public class FileManager
 
 	public static string[] GetFiles(string path)
 	{
-		return Directory.GetFiles(path, "*.txt", SearchOption.TopDirectoryOnly);
+		return Directory.GetFiles(path, "*.txt", SearchOption.TopDirectoryOnly).Select(x => Path.GetFileName(x)).ToArray();
 	}
 
 	#region HELPER

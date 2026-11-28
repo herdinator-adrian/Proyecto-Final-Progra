@@ -107,6 +107,7 @@ public static class Helper
 		return data;
 	}
 
+	public static bool InRange<T>(this T[,] mat, int row, int column) => 0 <= row && row < mat.GetLength(0) && 0 <= column && column < mat.GetLength(1);
 	public static string FindInBetween(this string text, char start, char end, bool includeStartAndEndChars = false)
 	{
 		text = text.Trim();

@@ -11,21 +11,24 @@ public enum DataType
 
 public static class DataTypes
 {
-	private static readonly IReadOnlyDictionary<DataType, Type> Types =
-		new Dictionary<DataType, Type>
+	private static readonly IReadOnlyDictionary<DataType, Type[]> Types =
+		new Dictionary<DataType, Type[]>
 		{
-			[DataType.INT] = typeof(int),
-			[DataType.DECIMAL] = typeof(float),
-			[DataType.STRING] = typeof(string),
-			[DataType.BOOL] = typeof(bool),
-			[DataType.DATETIME] = typeof(DateTime)
+			[DataType.INT] = new[] { typeof(int) },
+			[DataType.DECIMAL] = new[] { typeof(double), typeof(float), typeof(decimal) },
+			[DataType.STRING] = new[] { typeof(string) },
+			[DataType.BOOL] = new[] { typeof(bool) },
+			[DataType.DATETIME] = new[] { typeof(DateTime) }
 		};
 
 
-	public static Type GetTypeByDataType(this DataType type) => Types[type];
-	public static DataType GetDataType(this Type type) => Types.First(x => x.Value == type).Key;
+	public static Type GetTypeByDataType(this DataType type) => Types[type][0];
+	public static DataType GetDataType(this Type type) => Types.First(x => x.Value.Contains(type)).Key;
 
-	public static bool IsDataType(this Type type) => Types.Values.Contains(type);
+	public static bool IsDataType(this Type type) => Types.Values.Any(x => x.Contains(type));
+
+	public static bool AreEqual(this Type type, DataType dataType) => type.GetDataType() == dataType;
+	public static bool AreEqual(this DataType dataType, Type type) => type.AreEqual(dataType);
 
 	public static object ConvertDataByDataType(this DataType dataType, string data)
 	{

@@ -3,6 +3,7 @@ using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
 
+
 namespace ProyectoFinal.Database;
 
 public class Inventory
@@ -10,6 +11,15 @@ public class Inventory
 	private const string dataPath = "data";
 	private static string GetPath(string path) => Path.Combine(dataPath, path);
 	public static string[] GetTables() => FileManager.GetFiles(dataPath);
+	public static bool TableExists(string name)
+	{
+		string file = FileManager.AsTxt(name);
+		string[] files = FileManager.GetFiles(dataPath);
+
+		Console.WriteLine($"Searching {file} in {files.ToString<string>()}.");
+
+		return files.Contains(file);
+	}
 
 	/// <summary>
 	/// Creates a new file that will be used as a table.
@@ -25,14 +35,27 @@ public class Inventory
 
 		string path = GetPath(FileManager.AsTxt(name));
 
-		if (File.Exists(path))
-		{
-			Console.WriteLine($"Ya hay una tabla con el nombre de {name}.");
+		FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
+	}
 
-			if (!Formatter.WriteYesNoQuestion("¿Desea reescribirlo?")) return;
+	/// <summary>
+	/// Overrides the current data of a table, keeping the data types.
+	/// </summary>
+	/// <param name="name"></param>
+	/// <param name="newData"></param>
+	/// <exception cref="Exception"></exception>
+	public static void OverrideData(string name, object[,] newData)
+	{
+		DataType[] dataTypes = GetDataType(name);
+
+		if (!TableExists(name))
+		{
+			throw new Exception($"La tabla en {name} no existe.");
 		}
 
-		FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
+		NewTable(name, dataTypes);
+
+		AddData(name, newData);
 	}
 
 	/// <summary>
@@ -84,6 +107,37 @@ public class Inventory
 		}
 
 		FileManager.AddToFile(path, row.ToString<object>().Trim());
+	}
+
+	/// <summary>
+	/// Updates the value in table, by the given row and column. Returns the past and new value.
+	/// </summary>
+	/// <param name="name"></param>
+	/// <param name="value"></param>
+	/// <param name="row"></param>
+	/// <param name="column"></param>
+	/// <exception cref="ArgumentException"></exception>
+	public static (object pastVal, object newVal) UpdateData(string name, object value, int row, int column)
+	{
+		string path = GetPath(FileManager.AsTxt(name));
+		
+		DataType[] dataTypes = GetDataType(name);
+
+		object[,] data = GetData(name);
+
+		if (!data.InRange(row, column))
+			throw new ArgumentException($"Los valores dados de fila {row} y columna {column} están fuera de rango en la tabla.");
+
+		if (!dataTypes[column].AreEqual(value.GetType()))
+			throw new ArgumentException($"El valor dado es tipo {value.GetType()}, cuando la columna solo acepta valores {dataTypes[column].GetTypeByDataType()}");
+
+		object past = data[row, column];
+
+		data[row, column] = value;
+
+		OverrideData(name, data);
+
+		return (past, data[row, column]);
 	}
 
 	/// <summary>
@@ -465,7 +519,7 @@ public class Inventory
 		for (int c = 0; c < row.Length; c++)
 		{
 			//Console.WriteLine($"Se comparará \"{GetTypeByDataType(dataType[c])}\" con \"{row[c].GetType}\"");
-			if (dataType[c].GetTypeByDataType() != row[c].GetType()) return false;
+			if (!dataType[c].AreEqual(row[c].GetType())) return false;
 		}
 
 		return true;
@@ -489,12 +543,7 @@ public class Inventory
 		{
 			for (int c = 0; c < table.GetLength(1); c++)
 			{
-				Type type = table[r, c].GetType();
-
-				//Convert float to double to prevent type missmatch
-				if (type == typeof(float)) type = typeof(double);
-
-				if (dataType[c].GetTypeByDataType() != type)
+				if (!dataType[c].AreEqual(table[r, c].GetType()))
 				{
 					Console.WriteLine($"\"{dataType[c].GetTypeByDataType()}\" no coincide con \"{table[r, c].GetType()}\"");
 					return false;
