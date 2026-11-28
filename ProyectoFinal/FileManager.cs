@@ -1,5 +1,7 @@
 ﻿using System;
 
+namespace ProyectoFinal.Database.Files;
+
 public class FileManager
 {
 
@@ -11,9 +13,14 @@ public class FileManager
 		file.Close();
 	}
 
+	public static void OverwriteFile(string path, string content)
+	{
+
+	}
+
 	public static void AddToFile(string path, string content)
 	{
-		if (!File.Exists(path)) return;
+		if (!File.Exists(path)) throw new FileNotFoundException("El archivo no se encontró.");
 		StreamWriter add = File.AppendText(path);
 		add.WriteLine(content);
 		add.Close();
@@ -21,7 +28,7 @@ public class FileManager
 
 	public static string ReadFile(string path)
 	{
-		if (!File.Exists(path)) return "";
+		if (!File.Exists(path)) throw new FileNotFoundException("El archivo no se encontró.");
 		// Leer el archivo.
 		StreamReader reader = File.OpenText(path);
 		string text = reader.ReadToEnd();
@@ -33,8 +40,7 @@ public class FileManager
 	{
 		if (!File.Exists(pathToDelete))
 		{
-			Console.WriteLine($"File in {pathToDelete} doesn't exists.");
-			return;
+			throw new FileNotFoundException("El archivo no se encontró.");
 		}
 
 		File.Delete(pathToDelete);

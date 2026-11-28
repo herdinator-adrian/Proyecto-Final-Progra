@@ -1,6 +1,6 @@
-﻿using System;
-using System.Text.RegularExpressions;
-using static System.Net.Mime.MediaTypeNames;
+﻿using System.Text.RegularExpressions;
+
+namespace ProyectoFinal.Extensions;
 
 public static class Helper
 {

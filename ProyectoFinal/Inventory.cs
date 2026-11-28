@@ -1,4 +1,11 @@
-﻿public class Inventory
+﻿using ProyectoFinal.Database.Files;
+using ProyectoFinal.Database.Data;
+using ProyectoFinal.Extensions;
+using ProyectoFinal.Formatting;
+
+namespace ProyectoFinal.Database;
+
+public class Inventory
 {
 	private const string dataPath = "data";
 	private static string GetPath(string path) => Path.Combine(dataPath, path);

@@ -1,4 +1,6 @@
-﻿public enum ComparisonOperators
+﻿namespace ProyectoFinal.Extensions;
+
+public enum ComparisonOperators
 {
 	EQUAL,
 	UNEQUAL,

@@ -1,4 +1,6 @@
-﻿public enum DataType
+﻿namespace ProyectoFinal.Database.Data;
+
+public enum DataType
 {
 	INT,
 	STRING,
