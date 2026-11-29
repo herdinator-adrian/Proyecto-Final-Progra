@@ -97,6 +97,24 @@ public static class Commands
 			}
 		},
 		{
+			"delete", new Command
+			{
+				name = "delete",
+				description = "Reemplaza el valor de un dato, determinado con el índice de fila y columna, por uno dado. El valor dado tiene que ser del mismo tipo que el de la columna.",
+				minArgs = 4,
+				maxArgs = 4,
+				argsDescription = """
+				nombre - [texto] (e.g. productos)
+
+				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...) {Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).}
+
+				fila - [entero] (e.g. 0 a rango de filas)
+				""",
+				example = "update users Ramírez 1 2",
+				Action = Update,
+			}
+		},
+		{
 			"search", new Command
 			{
 				name = "search",
@@ -275,7 +293,7 @@ public static class Commands
 
 	private static void Show(Command command, string[] args)
 	{
-		int[] columnsToPass = { };
+		int[]? columnsToPass = null;
 		if (args.Length >= 3)
 			columnsToPass = args[2].ParseArrayToInt();
 
@@ -304,10 +322,7 @@ public static class Commands
 			_ => throw new ArgumentException("Tipo de dato no soportado.")
 		};
 
-		object[,] dataWithRows = data.AppendColumn<int>(rowsIndexCol);
-
-		Formatter.WriteLine("La última columna añadida representa la posición del valor en las filas. La posición de la columna fue " + colIndex);
-		Inventory.PrintData(dataWithRows);
+		Inventory.PrintData(data, dataTypes, rowsIndexCol);
 	}
 
 	private static void Tables(Command command, string[] args)

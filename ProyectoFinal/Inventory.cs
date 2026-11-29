@@ -144,7 +144,7 @@ public class Inventory
 		
 		DataType[] dataTypes = GetDataType(name);
 
-		object[,] data = GetData(name);
+		(object[,] data, _) = GetData(name);
 
 		if (!data.InRange(row, column))
 			throw new ArgumentException($"Los valores dados de fila {row} y columna {column} están fuera de rango en la tabla.");
@@ -191,14 +191,14 @@ public class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <returns></returns>
-	public static object[,] GetData(string name)
+	public static (object[,] data, int[] rowsIndexes) GetData(string name)
 	{
 		string[] rows = GetRawDataInRows(name);
 
 		DataType[] dataTypes = GetDataType(name);
 		object[,] data = ParseMatrix(dataTypes, rows);
 
-		return data;
+		return (data, Enumerable.Range(0, data.GetLength(0)).ToArray());
 	}
 
 	/// <summary>
@@ -231,7 +231,7 @@ public class Inventory
 	/// <exception cref="Exception"></exception>
 	public static T[] GetColumn<T>(string name, int colIndex)
 	{
-		object[,] table = GetData(name);
+		(object[,] table, _) = GetData(name);
 
 		if (0 > colIndex || colIndex > table.GetLength(1))
 			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
@@ -418,74 +418,38 @@ public class Inventory
 		Console.WriteLine();
 		Formatter.WriteSubtitle(name.Capitalize());
 
-		object[,] data = GetData(name);
+		(object[,] data, int[] rowsIndexes) = GetData(name);
+		data = data.AppendColumn(rowsIndexes);
 
 		DataType[] dataTypes = GetDataType(name);
 
-		int[] columnLengths = new int[dataTypes.Length];
-
-		for (int c = 0; c < dataTypes.Length; c++)
-		{
-			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
-
-			columnLengths[c] = dataTypes[c].ToString()!.Length;
-
-			for (int r = 0; r < data.GetLength(0); r++)
-			{
-				int size = data[r, c].ToString()!.Length;
-
-				if (columnLengths[c] < size)
-					columnLengths[c] = size;
-			}
-		}
-
-		WriteColumnData(dataTypes);
-
-		Console.WriteLine();
-		//Console.WriteLine(new string('-', columnLengths.Sum() + 3 * (columnLengths.Length - columnsToPass.Length)));
-
-		// Make sure the data is not empty.
-		if (data.Length > 0)
-		{
-			object[][] arrOfArrs = data.ToArrayOfArrays();
-			for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
-			{
-				Console.WriteLine();
-				WriteColumnData(arrOfArrs[r]);
-			}
-		}
-
-		void WriteColumnData<T>(T[] d) where T : notnull
-		{
-			for (int c = 0; c < d.Length; c++)
-			{
-				if (columnsToPass != null && columnsToPass.Contains(c)) continue;
-
-				if (columnLengths[c] < d[c].ToString()!.Length)
-				{
-					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {d[c].ToString()!.Length}");
-					break;
-				}
-
-				string spaces = new string(' ', columnLengths[c] - d[c].ToString()!.Length);
-
-				Console.Write($"| {d[c].ToString()!} {spaces}");
-			}
-		}
-
-		Console.WriteLine();
+		PrintData(data, dataTypes, rowsIndexes, rowsToShow, columnsToPass);
 	}
 
 	/// <summary>
 	/// Prints a matrixes data.
 	/// </summary>
 	/// <param name="data"></param>
-	public static void PrintData(object[,] data)
+	public static void PrintData(object[,] data, DataType[]? dataTypes = null, int[]? rows = null, int rowsToShow = 100, int[]? columnsToPass = null)
 	{
+		if (rows == null)
+			rows = Enumerable.Range(0, data.GetLength(0)).ToArray();
+
+		if (dataTypes == null)
+		{
+			dataTypes = new DataType[data.GetLength(1)];
+			for (int i = 0; i < dataTypes.Length; i++) dataTypes[i] = data[0, i].GetType().GetDataType();
+		}
+
+		data = data.AppendColumn(rows);
 		int[] columnLengths = new int[data.GetLength(1)];
 
 		for (int c = 0; c < data.GetLength(1); c++)
 		{
+			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
+
+			if (dataTypes.InRange(c)) columnLengths[c] = dataTypes[c].ToString()!.Length;
+
 			for (int r = 0; r < data.GetLength(0); r++)
 			{
 				int size = data[r, c].ToString()!.Length;
@@ -497,24 +461,39 @@ public class Inventory
 
 		Console.WriteLine();
 
-		for (int r = 0; r < data.GetLength(0); r++)
+		WriteRowData(dataTypes);
+
+		Console.WriteLine();
+
+		if (data.Length > 0)
 		{
-			Console.WriteLine();
-			for (int c = 0; c < data.GetLength(1); c++)
+			object[][] arrOfArrs = data.ToArrayOfArrays();
+			for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
 			{
-				if (columnLengths[c] < data[r, c].ToString()!.Length)
-				{
-					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {data[r, c].ToString()!.Length}");
-					break;
-				}
-
-				string spaces = new string(' ', columnLengths[c] - data[r, c].ToString()!.Length);
-
-				Console.Write($"| {data[r, c].ToString()!} {spaces}");
+				Console.WriteLine();
+				WriteRowData(arrOfArrs[r]);
 			}
 		}
 
 		Console.WriteLine();
+
+		void WriteRowData<T>(T[] row) where T : notnull
+		{
+			for (int c = 0; c < row.Length; c++)
+			{
+				if (columnsToPass != null && columnsToPass.Contains(c)) continue;
+
+				/*if (columnLengths[c] < d[c].ToString()!.Length)
+				{
+					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {d[c].ToString()!.Length}");
+					break;
+				}*/
+
+				string spaces = new string(' ', Math.Max(columnLengths[c] - row[c].ToString()!.Length, 0));
+
+				Console.Write($"| {row[c].ToString()!} {spaces}");
+			}
+		}
 	}
 
 	#region HELPER
