@@ -1,7 +1,10 @@
-﻿namespace ProyectoFinal.Database.Data;
+﻿using static System.Net.Mime.MediaTypeNames;
+
+namespace ProyectoFinal.Database.Data;
 
 public enum DataType
 {
+	ID,
 	INT,
 	STRING,
 	DECIMAL,
@@ -14,6 +17,7 @@ public static class DataTypes
 	private static readonly IReadOnlyDictionary<DataType, Type[]> Types =
 		new Dictionary<DataType, Type[]>
 		{
+			[DataType.ID] = new[] { typeof(Guid) },
 			[DataType.INT] = new[] { typeof(int) },
 			[DataType.DECIMAL] = new[] { typeof(double), typeof(float), typeof(decimal) },
 			[DataType.STRING] = new[] { typeof(string) },
@@ -34,6 +38,9 @@ public static class DataTypes
 	{
 		switch (dataType)
 		{
+			case DataType.ID:
+				if (Guid.TryParse(data, out Guid id)) return id;
+				break;
 			case DataType.INT:
 				if (int.TryParse(data, out int intN)) return intN;
 				break;

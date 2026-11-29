@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace ProyectoFinal.Extensions;
 
@@ -107,6 +108,51 @@ public static class Helper
 		return data;
 	}
 
+	public static T[] AppendValue<T>(this T[] arr, T value, int index) where T : notnull => arr.InsertValue(value, arr.Length);
+	public static T[] InsertValue<T>(this T[] arr, T value, int index) where T : notnull
+	{
+		bool indexFound = false;
+		T[] data = new T[arr.Length + 1];
+		for (int i = 0; i <= arr.Length; i++)
+		{
+			if (i == index)
+			{
+				arr[i] = value;
+				indexFound = true;
+				continue;
+			}
+
+			data[i] = arr[indexFound ? i - 1 : i];
+		}
+		return data;
+	}
+
+	public static object[,] AppendColumn<T>(this object[,] mat, T[] col) where T : notnull => mat.InsertColumn(col, mat.GetLength(1));
+
+	public static object[,] InsertColumn<T>(this object[,] mat, T[] col, int colIndex = 0) where T : notnull
+	{
+		if (!mat.InRange(0, colIndex - 1)) throw new IndexOutOfRangeException("El índice de la columna está fuera de rango en la matriz.");
+
+		bool indexFound = false;
+		object[,] data = new object[mat.GetLength(0), mat.GetLength(1) + 1];
+		for (int c = 0; c <= mat.GetLength(1); c++)
+		{
+			for (int r = 0; r < mat.GetLength(0); r++)
+			{
+				if (c == colIndex)
+				{
+					data[r, c] = col[r];
+					indexFound = true;
+					continue;
+				}
+
+				data[r, c] = mat[r, indexFound ? c - 1 : c];
+			}
+		}
+		return data;
+	}
+
+	public static bool InRange<T>(this T[] arr, int index) => 0 <= index && index < arr.Length;
 	public static bool InRange<T>(this T[,] mat, int row, int column) => 0 <= row && row < mat.GetLength(0) && 0 <= column && column < mat.GetLength(1);
 	public static string FindInBetween(this string text, char start, char end, bool includeStartAndEndChars = false)
 	{

@@ -2,6 +2,7 @@
 using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
+using System.Data;
 
 
 namespace ProyectoFinal.Database;
@@ -26,16 +27,35 @@ public class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="types"></param>
-	public static void NewTable(string name, DataType[] types)
+	public static void NewTable(string name, DataType[] types, bool makeUniqueIdColumn = true)
 	{
-		if (types.Length >= 15)
-		{
+		if (types.Length > 15)
 			throw new ArgumentException("No debería de haber más de 15 columnas en la tabla!");
-		}
+		if (types.Length == 0)
+			throw new ArgumentException("Los tipos de datos no pueden estar vacíos!");
 
 		string path = GetPath(FileManager.AsTxt(name));
 
-		FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
+		if (makeUniqueIdColumn && types[0] != DataType.ID)
+		{
+			DataType[] dataTypes = new DataType[types.Length + 1];
+			for (int i = 0; i < dataTypes.Length; i++)
+			{
+				if (i == 0)
+				{
+					dataTypes[i] = DataType.ID;
+					continue;
+				}
+
+				dataTypes[i] = types[i - 1];
+			}
+
+			FileManager.CreateFile(path, "[" + dataTypes.ToString<DataType>() + "]");
+		}
+		else
+		{
+			FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
+		}
 	}
 
 	/// <summary>
@@ -73,6 +93,7 @@ public class Inventory
 		}
 
 		DataType[] dataTypes = GetDataType(name);
+
 		if (!IsMatrixDataType(dataTypes, table))
 		{
 			throw new ArgumentException($"Los datos para añadir no coinciden con los tipos de dato de la tabla {name}.\n" +
@@ -246,12 +267,22 @@ public class Inventory
 			throw new ArgumentException("El texto que está tratando de convertir está vacío.");
 		}
 
-		string[] elementsInRow = text.Split(splitter, StringSplitOptions.RemoveEmptyEntries);
-		object[] data = new object[elementsInRow.Length];
+		string[] elementsInRow = text.Trim().Split(splitter, StringSplitOptions.TrimEntries);
 
-		for (int c = 0; c < data.Length; c++)
+		int offset = dataTypes[0] == DataType.ID && !Guid.TryParse(elementsInRow[0], out Guid result) ? 1 : 0;
+
+		object[] data = new object[elementsInRow.Length + offset];
+
+		// Adds a newly generated unique guid value to a row that does not have an id type in position 0, and the data types does.
+		if (offset == 1)
+			data[0] = Guid.NewGuid();
+
+		if (elementsInRow.Length != dataTypes.Length - offset)
+			throw new ArgumentException("La cantidad de valores no coincide con la cantidad de columnas.");
+
+		for (int c = 0; c < elementsInRow.Length; c++)
 		{
-			data[c] = dataTypes[c].ConvertDataByDataType(elementsInRow[c].Trim());
+			data[c + offset] = dataTypes[c + offset].ConvertDataByDataType(elementsInRow[c].Trim());
 		}
 
 		return data;
@@ -271,30 +302,16 @@ public class Inventory
 	{ 
 		if (rows.Length == 0)
 		{
-			throw new ArgumentException("El contenido de las filas está vacío o nulo.");
+			return new object[,] { };
 		}
 
-		object[,] data = new object[rows.Length, dataTypes.Length];
-
-		//dataTypes.Print<DataType>();
-		//rows.Print<string>("\n");
-
-		for (int r = 0; r < data.GetLength(0); r++)
+		object[][] data = new object[rows.Length][];
+		for (int r = 0; r < rows.Length; r++)
 		{
-			string[] elementsInRow = rows[r].Trim().Split(splitter, StringSplitOptions.RemoveEmptyEntries);
-
-			if (elementsInRow.Length == 0)
-			{
-				throw new ArgumentException("Elemento de fila está vacío o nulo.");
-			}
-
-			for (int c = 0; c < data.GetLength(1); c++)
-			{
-				data[r, c] = dataTypes[c].ConvertDataByDataType(elementsInRow[c].Trim());
-			}
+			data[r] = ParseArray(dataTypes, rows[r]);
 		}
 
-		return data;
+		return data.ToMatrix();
 	}
 
 	 /// <summary>
@@ -311,15 +328,10 @@ public class Inventory
 	{
 		if (string.IsNullOrEmpty(content))
 		{
-			throw new ArgumentException("El contenido que está tratando de convertir está vacío.");
+			return new object[,] { };
 		}
 
-		string[] rows = content.Split(rowSplitter, StringSplitOptions.RemoveEmptyEntries);
-
-		if (rows.Length == 0)
-		{
-			throw new ArgumentException("El contenido de las filas está vacío o nulo.");
-		}
+		string[] rows = content.Trim().Split(rowSplitter, StringSplitOptions.RemoveEmptyEntries);
 
 		return ParseMatrix(dataTypes, rows, columnSplitter);
 	}
@@ -410,9 +422,9 @@ public class Inventory
 
 		DataType[] dataTypes = GetDataType(name);
 
-		int[] columnLengths = new int[data.GetLength(1)];
+		int[] columnLengths = new int[dataTypes.Length];
 
-		for (int c = 0; c < data.GetLength(1); c++)
+		for (int c = 0; c < dataTypes.Length; c++)
 		{
 			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
 
@@ -432,11 +444,15 @@ public class Inventory
 		Console.WriteLine();
 		//Console.WriteLine(new string('-', columnLengths.Sum() + 3 * (columnLengths.Length - columnsToPass.Length)));
 
-		object[][] arrOfArrs = data.ToArrayOfArrays();
-		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
+		// Make sure the data is not empty.
+		if (data.Length > 0)
 		{
-			Console.WriteLine();
-			WriteColumnData(arrOfArrs[r]);
+			object[][] arrOfArrs = data.ToArrayOfArrays();
+			for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
+			{
+				Console.WriteLine();
+				WriteColumnData(arrOfArrs[r]);
+			}
 		}
 
 		void WriteColumnData<T>(T[] d) where T : notnull

@@ -8,14 +8,23 @@ public enum ComparisonOperators
 	GREATER,
 	LESS_OR_EQUAL,
 	GREATER_OR_EQUAL,
-
 }
 
 public static class Comparisons
 {
+	/// <summary>
+	/// Compare two IComparable values with a the chosen comparison operator and returns whether the condicion is met.
+	/// </summary>
+	/// <typeparam name="T"></typeparam>
+	/// <param name="value1"></param>
+	/// <param name="value2"></param>
+	/// <param name="comparison"></param>
+	/// <returns></returns>
+	/// <exception cref="InvalidOperationException"></exception>
+	/// <exception cref="ArgumentOutOfRangeException"></exception>
 	public static bool Compare<T>(this T value1, T value2, ComparisonOperators comparison)
 	{
-		if (typeof(T) == typeof(bool) && comparison != ComparisonOperators.EQUAL && comparison != ComparisonOperators.UNEQUAL)
+		if ((typeof(T) == typeof(bool) || typeof(T) == typeof(Guid)) && comparison != ComparisonOperators.EQUAL && comparison != ComparisonOperators.UNEQUAL)
 			throw new InvalidOperationException("Los valores booleanos solo admiten comparaciones == y !=");
 
 		int result = ((IComparable<T>)value1!).CompareTo(value2);

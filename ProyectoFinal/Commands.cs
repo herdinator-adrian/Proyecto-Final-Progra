@@ -50,7 +50,7 @@ public static class Commands
 				name = "override",
 				description = "Reemplaza completamente los datos de una tabla con otros.",
 				minArgs = 2,
-				maxArgs = 2,
+				maxArgs = 100,
 				argsDescription = """
 				nombre - [texto] (e.g. productos)
 
@@ -214,7 +214,7 @@ public static class Commands
 		}
 		catch (Exception e)
 		{
-			Console.WriteLine($"El commando \"{command.name}\" no pudo realizarse: " + e.Message);
+			Console.WriteLine($"<Error> El commando \"{command.name}\" no pudo realizarse: " + e.Message);
 			return;
 		}
 	}
@@ -255,6 +255,8 @@ public static class Commands
 
 		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
 
+		data.Print();
+
 		Inventory.AddData(args[0], data);
 
 		LogManager.AddLog(command, $"Datos ({string.Join(" ", args[1..])}) añadidos a \"{args[0]}\" de forma exitosa.");
@@ -293,6 +295,7 @@ public static class Commands
 
 		(int[] rowsIndexCol, object[,] data) = dataTypes[colIndex] switch
 		{
+			DataType.ID => Inventory.Search(args[0], Guid.Parse(args[2]), colIndex, comparison),
 			DataType.INT => Inventory.Search(args[0], args[2].ParseToInt(), colIndex, comparison),
 			DataType.STRING => Inventory.Search(args[0], args[2], colIndex, comparison),
 			DataType.DECIMAL => Inventory.Search(args[0], args[2].ParseToDouble(), colIndex, comparison),
