@@ -85,7 +85,7 @@ public partial class Inventory
 
 		for (int r = 0; r < data.GetLength(0); r++)
 		{
-			if ((int) data[r, stockCol] == 0)
+			if (Convert.ToInt32(data[r, stockCol]) == 0)
 			{
 				rowsToRemove.Add(r);
 			}

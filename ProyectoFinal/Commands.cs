@@ -164,6 +164,20 @@ public static class Commands
 			}
 		},
 		{
+			"purge", new Command
+			{
+				name = "purge",
+				description = "Borra todas las filas que tienen el valor de stock en 0.",
+				minArgs = 1,
+				maxArgs = 1,
+				argsDescription = """
+				nombre - [texto] (e.g. productos)
+				""",
+				example = "purge",
+				Action = Purge,
+			}
+		},
+		{
 			"search", new Command
 			{
 				name = "search",
@@ -434,6 +448,14 @@ public static class Commands
 		Inventory.PrintTable(args[0]);
 
 		LogManager.AddLog(command, $"Valores de stock modificados en las filas {rows.ToString(", ")} en la tabla \"{args[0]}\" de forma exitosa.");
+	}
+
+	private static void Purge(Command command, string[] args)
+	{
+		Console.WriteLine("Las entradas que contengan un stock de 0 serán eliminadas.");
+		if (!Formatter.WriteYesNoQuestion("¿Estás seguro de que quieres continuar?"))
+			return;
+		Inventory.GetOutOfStock(args[0]);
 	}
 
 	private static void Show(Command command, string[] args)
