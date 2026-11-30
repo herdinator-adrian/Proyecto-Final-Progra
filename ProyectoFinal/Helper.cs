@@ -108,16 +108,19 @@ public static class Helper
 		return data;
 	}
 
-	public static T[] AppendValue<T>(this T[] arr, T value, int index) where T : notnull => arr.InsertValue(value, arr.Length);
+	public static T[] AppendValue<T>(this T[] arr, T value) where T : notnull => arr.InsertValue(value, arr.Length);
 	public static T[] InsertValue<T>(this T[] arr, T value, int index) where T : notnull
 	{
 		bool indexFound = false;
 		T[] data = new T[arr.Length + 1];
-		for (int i = 0; i <= arr.Length; i++)
+
+		if (!data.InRange(index)) throw new ArgumentException($"El índice dado {index} no entra en el rango de valores.");
+
+		for (int i = 0; i < data.Length; i++)
 		{
 			if (i == index)
 			{
-				arr[i] = value;
+				data[i] = value;
 				indexFound = true;
 				continue;
 			}
@@ -131,7 +134,7 @@ public static class Helper
 
 	public static object[,] InsertColumn<T>(this object[,] mat, T[] col, int colIndex = 0) where T : notnull
 	{
-		if (!mat.InRange(0, colIndex - 1)) throw new IndexOutOfRangeException("El índice de la columna está fuera de rango en la matriz.");
+		if (!mat.InRange(0, colIndex - 1)) throw new IndexOutOfRangeException($"El índice de la columna {colIndex} está fuera de rango en la matriz.");
 
 		bool indexFound = false;
 		object[,] data = new object[mat.GetLength(0), mat.GetLength(1) + 1];

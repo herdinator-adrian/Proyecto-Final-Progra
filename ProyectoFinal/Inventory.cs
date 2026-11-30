@@ -7,20 +7,12 @@ using System.Data;
 
 namespace ProyectoFinal.Database;
 
-public class Inventory
+public partial class Inventory
 {
 	private const string dataPath = "data";
 	private static string GetPath(string path) => Path.Combine(dataPath, path);
 	public static string[] GetTables() => FileManager.GetFiles(dataPath);
-	public static bool TableExists(string name)
-	{
-		string file = FileManager.AsTxt(name);
-		string[] files = FileManager.GetFiles(dataPath);
-
-		Console.WriteLine($"Searching {file} in {files.ToString<string>()}.");
-
-		return files.Contains(file);
-	}
+	public static bool TableExists(string name) => FileManager.GetFiles(dataPath).Contains(FileManager.AsTxt(name));
 
 	/// <summary>
 	/// Creates a new file that will be used as a table.
@@ -36,26 +28,20 @@ public class Inventory
 
 		string path = GetPath(FileManager.AsTxt(name));
 
-		if (makeUniqueIdColumn && types[0] != DataType.ID)
+		if (makeUniqueIdColumn)
 		{
-			DataType[] dataTypes = new DataType[types.Length + 1];
-			for (int i = 0; i < dataTypes.Length; i++)
-			{
-				if (i == 0)
-				{
-					dataTypes[i] = DataType.ID;
-					continue;
-				}
+			if (types[0] == DataType.ID)
+				throw new ArgumentException($"No debería de haber una columna de {DataType.ID.ToString()} al comienzo de los tipos de datos dados: {types.ToString<DataType>()}");
 
-				dataTypes[i] = types[i - 1];
-			}
+			types = types.InsertValue(DataType.ID, 0);
+		}
 
-			FileManager.CreateFile(path, "[" + dataTypes.ToString<DataType>() + "]");
-		}
-		else
-		{
-			FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
-		}
+		if (types[types.Length - 1] == DataType.STOCK)
+			throw new ArgumentException($"No debería de haber una columna de {DataType.STOCK.ToString()} al final de los tipos de datos dados: {types.ToString<DataType>()}");
+
+		types = types.AppendValue(DataType.STOCK);
+
+		FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
 	}
 
 	/// <summary>
@@ -66,6 +52,8 @@ public class Inventory
 	/// <exception cref="Exception"></exception>
 	public static void OverrideData(string name, object[,] newData)
 	{
+		string path = GetPath(FileManager.AsTxt(name));
+
 		DataType[] dataTypes = GetDataType(name);
 
 		if (!TableExists(name))
@@ -73,13 +61,16 @@ public class Inventory
 			throw new Exception($"La tabla en {name} no existe.");
 		}
 
-		NewTable(name, dataTypes);
+		// Adds the data firstly to the current file to check if any exceptions may happen.
+		AddData(name, newData);
+
+		FileManager.CreateFile(path, "[" + dataTypes.ToString<DataType>() + "]");
 
 		AddData(name, newData);
 	}
 
 	/// <summary>
-	/// Adds multiple instances of data to a table. Returns false if the process could not be made.
+	/// Adds multiple instances of data to a table.
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="table"></param>
@@ -106,7 +97,7 @@ public class Inventory
 	}
 
 	/// <summary>
-	/// Adds a row of data to a table. Returns false if the process could not be made.
+	/// Adds a row of data to a table.
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="row"></param>
@@ -146,6 +137,9 @@ public class Inventory
 
 		(object[,] data, _) = GetData(name);
 
+		if (dataTypes[column] == DataType.STOCK)
+			throw new ArgumentException($"No se puede cambiar el valor de una columna de tipo {DataType.STOCK} de esta forma. Para información, usa el comando \"help\".");
+
 		if (!data.InRange(row, column))
 			throw new ArgumentException($"Los valores dados de fila {row} y columna {column} están fuera de rango en la tabla.");
 
@@ -159,6 +153,43 @@ public class Inventory
 		OverrideData(name, data);
 
 		return (past, data[row, column]);
+	}
+
+	/// <summary>
+	/// Deletes the given rows.
+	/// </summary>
+	/// <param name="name"></param>
+	/// <param name="rows"></param>
+	/// <returns></returns>
+	/// <exception cref="ArgumentException"></exception>
+	public static object[,] DeleteData(string name, params int[] rows)
+	{
+		// Evitar repetidos
+		rows = rows.Distinct().ToArray();
+
+		(object[,] data, _) = GetData(name);
+
+		object[][] allData = data.ToArrayOfArrays();
+		object[][] keep = new object[data.GetLength(0) - rows.Length][];
+
+		int j = 0;
+		for (int i = 0; i < rows.Length; i++)
+		{
+			if (!allData.InRange(rows[i])) 
+				throw new ArgumentException($"Una de las filas elegidas para eliminar {rows[i]} está fuera de rango de los datos de {name}");
+
+			if (!rows.Contains(i))
+				continue;
+
+			keep[j] = allData[i];
+			j++;
+		}
+
+		object[,] result = keep.ToMatrix();
+
+		OverrideData(name, keep.ToMatrix());
+
+		return keep.ToMatrix();
 	}
 
 	/// <summary>
@@ -219,6 +250,26 @@ public class Inventory
 
 		return ParseArray(dataTypes, rows[index]);
 	}
+	
+	/// <summary>
+	/// Gets multiple rows by indexes from a table file.
+	/// </summary>
+	/// <param name="name"></param>
+	/// <param name="indexes"></param>
+	/// <returns></returns>
+	/// <exception cref="ArgumentException"></exception>
+	public static object[][] GetRows(string name, int[] indexes)
+	{
+		if (indexes.Length == 0)
+			throw new ArgumentException("No se pudieron conseguir las filas porque la lista de índices dada está vacía.");
+
+		object[][] rows = new object[indexes.Length][];
+		for (int i = 0;  i < indexes.Length; i++)
+		{
+			rows[i] = GetRow(name, indexes[i]);
+		}
+		return rows;
+	}
 
 	/// <summary>
 	/// Gets a column by index from a table file.
@@ -229,22 +280,17 @@ public class Inventory
 	/// <returns></returns>
 	/// <exception cref="ArgumentException"></exception>
 	/// <exception cref="Exception"></exception>
-	public static T[] GetColumn<T>(string name, int colIndex)
+	public static object[] GetColumn(string name, int colIndex)
 	{
 		(object[,] table, _) = GetData(name);
 
 		if (0 > colIndex || colIndex > table.GetLength(1))
 			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
 
-		Type dataType = GetDataType(name)[colIndex].GetTypeByDataType();
-
-		if (dataType != typeof(T))
-			throw new Exception($"El tipo dado {typeof(T).ToString()} no coincide con la del índice dado, {colIndex}, de la tabla seleccionada {name}: {dataType.ToString()}");
-
-		T[] values = new T[table.GetLength(0)];
+		object[] values = new object[table.GetLength(0)];
 		for (int r = 0;  r < table.GetLength(0); r++)
 		{
-			values[r] = (T) table[r, colIndex];
+			values[r] = table[r, colIndex];
 		}
 
 		return values;
@@ -343,7 +389,23 @@ public class Inventory
 	/// <param name="text"></param>
 	/// <returns></returns>
 	/// <exception cref="ArgumentException"></exception>
-	public static DataType[] ParseDataTypes(string text) => text.ParseToEnum<DataType>();
+	public static DataType[] ParseDataTypes(string text)
+	{
+		string[] splits = text.Split(",", StringSplitOptions.RemoveEmptyEntries);
+		DataType[] e = new DataType[splits.Length];
+
+		for (int i = 0; i < splits.Length; i++)
+		{
+			// Make sure to filter stock and id, as they are data types which aren't supposed to be handled by the user.
+			if (!Enum.TryParse(splits[i].Trim(), true, out DataType parsed) || parsed == DataType.ID || parsed == DataType.STOCK)
+			{
+				throw new ArgumentException($"No existe el valor \"{splits[i].ToUpper()}\" en los tipos de dato. Para más información usa el comando \"help\".");
+			}
+			e[i] = parsed;
+		}
+
+		return e;
+	}
 
 	/// <summary>
 	/// Gets the data types of the columns of a file.
@@ -371,7 +433,7 @@ public class Inventory
 		}
 
 		// Get data types from a table.
-		DataType[] dataTypes = ParseDataTypes(dataTypeRow);
+		DataType[] dataTypes = dataTypeRow.ParseToEnum<DataType>();
 		return dataTypes;
 	}
 
@@ -385,15 +447,15 @@ public class Inventory
 	/// <param name="comparison"></param>
 	/// <returns></returns>
 	/// <exception cref="Exception"></exception>
-	public static (int[] rows, object[,] filteredData) Search<T>(string name, T value, int columnIndex, ComparisonOperators comparison = ComparisonOperators.EQUAL)
+	public static (int[] rows, object[,] filteredData) Search(string name, object value, int columnIndex, ComparisonOperators comparison = ComparisonOperators.EQUAL)
 	{
 		List<int> rows = new List<int>();
 		List<object[]> findings = new List<object[]>();
-		T[] column = GetColumn<T>(name, columnIndex);
+		object[] column = GetColumn(name, columnIndex);
 
 		for (int r = 0; r < column.Length; r++)
 		{
-			if (column[r].Compare<T>(value, comparison))
+			if (column[r]!.CompareObjects(value!, comparison))
 			{
 				rows.Add(r);
 				findings.Add(GetRow(name, r));
@@ -402,9 +464,42 @@ public class Inventory
 
 		if (findings.Count == 0) throw new Exception($"No se encontraron valores del valor {value} en la columna {columnIndex} de la tabla {name}.");
 
-		object[,] data = findings.ToArray().ToMatrix();
+		return (rows.ToArray(), findings.ToArray().ToMatrix());
+	}
 
-		return (rows.ToArray(), data);
+	/// <summary>
+	/// Compares the data of all the columns in a table with a comparison operator a value and returns the data along with the row numbers.
+	/// </summary>
+	/// <typeparam name="T"></typeparam>
+	/// <param name="name"></param>
+	/// <param name="value"></param>
+	/// <param name="comparison"></param>
+	/// <returns></returns>
+	/// <exception cref="Exception"></exception>
+	public static (int[] rows, object[,] filteredData) SearchAll(string name, object value)
+	{
+		List<int> rows = new List<int>();
+		List<object[]> findings = new List<object[]>();
+
+		(object[,] data, _) = GetData(name);
+
+		for (int r = 0; r < data.GetLength(0); r++)
+		{
+			for (int c = 0; c < data.GetLength(1); c++)
+			{
+				if (data[r, c]!.CompareObjects(value!, ComparisonOperators.EQUAL))
+				{
+					rows.Add(r);
+					findings.Add(GetRow(name, r));
+					break;
+				}
+			}
+		}
+		
+
+		if (findings.Count == 0) throw new Exception($"No se encontraron valores del valor {value} en de la tabla {name}.");
+
+		return (rows.ToArray(), findings.ToArray().ToMatrix());
 	}
 
 	/// <summary>
@@ -419,7 +514,6 @@ public class Inventory
 		Formatter.WriteSubtitle(name.Capitalize());
 
 		(object[,] data, int[] rowsIndexes) = GetData(name);
-		data = data.AppendColumn(rowsIndexes);
 
 		DataType[] dataTypes = GetDataType(name);
 
@@ -432,6 +526,12 @@ public class Inventory
 	/// <param name="data"></param>
 	public static void PrintData(object[,] data, DataType[]? dataTypes = null, int[]? rows = null, int rowsToShow = 100, int[]? columnsToPass = null)
 	{
+		if (data.Length == 0)
+		{
+			Console.WriteLine("No data.");
+			return;
+		}
+
 		if (rows == null)
 			rows = Enumerable.Range(0, data.GetLength(0)).ToArray();
 
@@ -465,14 +565,11 @@ public class Inventory
 
 		Console.WriteLine();
 
-		if (data.Length > 0)
+		object[][] arrOfArrs = data.ToArrayOfArrays();
+		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
 		{
-			object[][] arrOfArrs = data.ToArrayOfArrays();
-			for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
-			{
-				Console.WriteLine();
-				WriteRowData(arrOfArrs[r]);
-			}
+			Console.WriteLine();
+			WriteRowData(arrOfArrs[r]);
 		}
 
 		Console.WriteLine();

@@ -6,6 +6,7 @@ public enum DataType
 {
 	ID,
 	INT,
+	STOCK,
 	STRING,
 	DECIMAL,
 	BOOL,
@@ -18,7 +19,8 @@ public static class DataTypes
 		new Dictionary<DataType, Type[]>
 		{
 			[DataType.ID] = new[] { typeof(Guid) },
-			[DataType.INT] = new[] { typeof(int) },
+			[DataType.INT] = new[] { typeof(int), typeof(short), typeof(long) },
+			[DataType.STOCK] = new[] { typeof(uint), typeof(ushort), typeof(ulong) },
 			[DataType.DECIMAL] = new[] { typeof(double), typeof(float), typeof(decimal) },
 			[DataType.STRING] = new[] { typeof(string) },
 			[DataType.BOOL] = new[] { typeof(bool) },
@@ -40,6 +42,9 @@ public static class DataTypes
 		{
 			case DataType.ID:
 				if (Guid.TryParse(data, out Guid id)) return id;
+				break;
+			case DataType.STOCK:
+				if (uint.TryParse(data, out uint uintN)) return uintN;
 				break;
 			case DataType.INT:
 				if (int.TryParse(data, out int intN)) return intN;

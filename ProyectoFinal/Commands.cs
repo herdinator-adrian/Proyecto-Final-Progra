@@ -3,6 +3,9 @@ using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
 using ProyectoFinal.Handling.Logs;
+using System.Data.Common;
+using System.Xml.Linq;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace ProyectoFinal.Handling;
 
@@ -100,25 +103,71 @@ public static class Commands
 			"delete", new Command
 			{
 				name = "delete",
-				description = "Reemplaza el valor de un dato, determinado con el índice de fila y columna, por uno dado. El valor dado tiene que ser del mismo tipo que el de la columna.",
-				minArgs = 4,
+				description = "Borra filas determinadas de una tabla.",
+				minArgs = 2,
 				maxArgs = 4,
 				argsDescription = """
-				nombre - [texto] (e.g. productos)
+				(2 sobrecargas)
 
-				datos - [listas] (e.g. 0,1.0,Ramírez 1,1.5,González...) {Las filas son separadas por espacios, mientras que cada dato en una fila es separado por comas (,).}
+				1. 
+					nombre - [texto] (e.g. productos)
 
-				fila - [entero] (e.g. 0 a rango de filas)
+					fila - [lista de enteros] (e.g. 0 a rango de filas: 0,1,3,4...)
+
+				2.
+					nombre - [texto] (e.g. productos)
+
+					comparación - [comparación] (e.g. > (mayor), < (menor a), = (igual), != (diferente de)...) {Determinará cómo se comparará el valor para comparar con los datos de la columna elegida.}
+				
+					valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
+				
+					índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
 				""",
-				example = "update users Ramírez 1 2",
-				Action = Update,
+				example = "delete users 1,2;help  delete users == Ramírez 2",
+				Action = Delete,
+			}
+		},
+		{
+			"stock", new Command
+			{
+				name = "stock",
+				description = "Modifica el valor de stock de una o varias filas.",
+				minArgs = 4,
+				maxArgs = 6,
+				argsDescription = """
+				(2 sobrecargas)
+
+				1. 
+					nombre - [texto] (e.g. productos)
+
+					valorDeStock - [entero] (e.g. 10)
+
+					añadirValor - [booleano] (e.g. true) {Determinará si el valorDeStock será añadido o será directamente establecido.}
+
+					fila - [lista de enteros] (e.g. 0 a rango de filas: 0,1,3,4...)
+
+				2.
+					nombre - [texto] (e.g. productos)
+
+					valorDeStock - [entero] (e.g. 10)
+
+					añadirValor - [booleano] (e.g. true) {Determinará si el valorDeStock será añadido o será directamente establecido.}
+
+					comparación - [comparación] (e.g. > (mayor), < (menor a), = (igual), != (diferente de)...) {Determinará cómo se comparará el valor para comparar con los datos de la columna elegida.}
+				
+					valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
+				
+					índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
+				""",
+				example = "stock productos 10 true 2; stock productos 10 false == Computadoras 2",
+				Action = SetStock,
 			}
 		},
 		{
 			"search", new Command
 			{
 				name = "search",
-				description = "Busca de forma específica una fila en una tabla. Se lee un valor que se comparará con los valores de una columna, determinada por un índice.",
+				description = "Busca comparando un valor con los valores de una determinada columna, mostrando todas las filas que coinciden en una tabla.",
 				minArgs = 4,
 				maxArgs = 4,
 				argsDescription = """
@@ -132,6 +181,22 @@ public static class Commands
 				""",
 				example = "search products == computadoras 1",
 				Action = Search,
+			}
+		},
+		{
+			"search_all", new Command
+			{
+				name = "search_all",
+				description = "Busca comparando un valor con los valores de todas las columnas de una tabla, mostrando todas las filas que coinciden. Solo escoge los valores exactamente iguales.",
+				minArgs = 2,
+				maxArgs = 2,
+				argsDescription = """
+				nombre [texto] (e.g. productos)
+
+				valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
+				""",
+				example = "search_all products computadoras",
+				Action = SearchAll,
 			}
 		},
 		{
@@ -250,6 +315,8 @@ public static class Commands
 
 		Inventory.NewTable(args[0], dataTypes);
 
+		Inventory.PrintTable(args[0]);
+
 		LogManager.AddLog(command, $"Nueva tabla con nombre de \"{args[0]}\" creada.");
 	}
 
@@ -264,6 +331,8 @@ public static class Commands
 
 		Inventory.OverrideData(args[0], data);
 
+		Inventory.PrintTable(args[0]);
+
 		LogManager.AddLog(command, $"Datos reemplazados a \"{args[0]}\" de forma exitosa.");
 	}
 
@@ -273,9 +342,9 @@ public static class Commands
 
 		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
 
-		data.Print();
-
 		Inventory.AddData(args[0], data);
+
+		Inventory.PrintTable(args[0]);
 
 		LogManager.AddLog(command, $"Datos ({string.Join(" ", args[1..])}) añadidos a \"{args[0]}\" de forma exitosa.");
 	}
@@ -288,7 +357,83 @@ public static class Commands
 
 		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].ConvertDataByDataType(args[1]), row, col);
 
+		Inventory.PrintTable(args[0]);
+
 		LogManager.AddLog(command, $"Dato \"{pastVal.ToString()}\" cambiado a \"{newVal.ToString()}\" en la posición ({col},{row}) en la tabla \"{args[0]}\" de forma exitosa.");
+	}
+	
+	private static void Delete(Command command, string[] args)
+	{
+		if (args.Length != 2 && args.Length != 4)
+			throw new ArgumentException("Elige una sobrecarga en este comando.");
+
+		int[] rows = new int[] {}; object[,] data = new object[,] {};
+		if (args.Length == 2)
+		{
+			rows = args[1].ParseArrayToInt();
+
+			data = Inventory.GetRows(args[0], rows).ToMatrix();
+		}
+		else if (args.Length == 4)
+		{
+			ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
+			int colIndex = args[3].ParseToInt();
+
+			(rows, data) = Inventory.Search(args[0], args[2], colIndex, comparison);
+		}
+
+		Console.WriteLine("Los siguientes datos serán eliminados:");
+		Inventory.PrintData(data);
+
+		if (!Formatter.WriteYesNoQuestion("¿Estás seguro de que quieres continuar?"))
+			return;
+
+		Inventory.DeleteData(args[0], rows);
+
+		Inventory.PrintTable(args[0]);
+
+		LogManager.AddLog(command, $"Datos borrados en las filas {rows.ToString(", ")} en la tabla \"{args[0]}\" de forma exitosa.");
+	}
+	
+	private static void SetStock(Command command, string[] args)
+	{
+		if (args.Length != 4 && args.Length != 6)
+			throw new ArgumentException("Elige una sobrecarga en este comando.");
+
+		int[] rows = new int[] {}; object[,] data = new object[,] {};
+		if (args.Length == 4)
+		{
+			rows = args[3].ParseArrayToInt();
+
+			data = Inventory.GetRows(args[0], rows).ToMatrix();
+		}
+		else if (args.Length == 6)
+		{
+			ComparisonOperators comparison = Comparisons.ParseComparison(args[3]);
+			int colIndex = args[5].ParseToInt();
+
+			(rows, data) = Inventory.Search(args[0], args[4], colIndex, comparison);
+		}
+
+		Console.WriteLine("Los siguientes datos se modificarán de:");
+		Inventory.PrintData(data);
+
+		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		int value = args[1].ParseToInt();
+		bool add = args[2].ParseToBool();
+
+		data = Inventory.SetStocksInData(value, add, dataTypes, data);
+
+		Console.WriteLine("a");
+		Inventory.PrintData(data);
+
+		if (!Formatter.WriteYesNoQuestion("¿Estás seguro de que quieres continuar?"))
+			return;
+
+		Inventory.SetStocks(args[0], value, add, rows);
+		Inventory.PrintTable(args[0]);
+
+		LogManager.AddLog(command, $"Valores de stock modificados en las filas {rows.ToString(", ")} en la tabla \"{args[0]}\" de forma exitosa.");
 	}
 
 	private static void Show(Command command, string[] args)
@@ -311,16 +456,16 @@ public static class Commands
 		ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
 		int colIndex = args[3].ParseToInt();
 
-		(int[] rowsIndexCol, object[,] data) = dataTypes[colIndex] switch
-		{
-			DataType.ID => Inventory.Search(args[0], Guid.Parse(args[2]), colIndex, comparison),
-			DataType.INT => Inventory.Search(args[0], args[2].ParseToInt(), colIndex, comparison),
-			DataType.STRING => Inventory.Search(args[0], args[2], colIndex, comparison),
-			DataType.DECIMAL => Inventory.Search(args[0], args[2].ParseToDouble(), colIndex, comparison),
-			DataType.BOOL => Inventory.Search(args[0], args[2].ParseToBool(), colIndex, comparison),
-			DataType.DATETIME => Inventory.Search(args[0], DateTime.Parse(args[2]), colIndex, comparison),
-			_ => throw new ArgumentException("Tipo de dato no soportado.")
-		};
+		(int[] rowsIndexCol, object[,] data) = Inventory.Search(args[0], args[2], colIndex, comparison);
+
+		Inventory.PrintData(data, dataTypes, rowsIndexCol);
+	}
+	
+	private static void SearchAll(Command command, string[] args)
+	{
+		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+
+		(int[] rowsIndexCol, object[,] data) = Inventory.SearchAll(args[0], args[1]);
 
 		Inventory.PrintData(data, dataTypes, rowsIndexCol);
 	}

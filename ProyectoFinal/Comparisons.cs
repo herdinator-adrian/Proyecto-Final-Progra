@@ -13,21 +13,50 @@ public enum ComparisonOperators
 public static class Comparisons
 {
 	/// <summary>
-	/// Compare two IComparable values with a the chosen comparison operator and returns whether the condicion is met.
+	/// Compare two Comparable values with a the chosen comparison operator and returns whether the condicion is met.
 	/// </summary>
 	/// <typeparam name="T"></typeparam>
 	/// <param name="value1"></param>
 	/// <param name="value2"></param>
 	/// <param name="comparison"></param>
 	/// <returns></returns>
-	/// <exception cref="InvalidOperationException"></exception>
-	/// <exception cref="ArgumentOutOfRangeException"></exception>
+	public static bool CompareObjects(this object value1, object value2, ComparisonOperators comparison)
+	{
+		if (value1 == null || value2 == null)
+			throw new ArgumentNullException("Los valores no pueden ser null.");
+
+		// If they are not the same type, try to convert the values to match.
+		if (value1.GetType() != value2.GetType())
+		{
+			try
+			{
+				value2 = value1 switch
+				{
+					Guid => Guid.Parse(value2.ToString()!),
+					_ => Convert.ChangeType(value2, value1.GetType())
+				};
+			}
+			catch
+			{
+				return comparison == ComparisonOperators.UNEQUAL;
+			}
+		}
+
+		return Compare(value1, value2, comparison);
+	}
+
 	public static bool Compare<T>(this T value1, T value2, ComparisonOperators comparison)
 	{
-		if ((typeof(T) == typeof(bool) || typeof(T) == typeof(Guid)) && comparison != ComparisonOperators.EQUAL && comparison != ComparisonOperators.UNEQUAL)
-			throw new InvalidOperationException("Los valores booleanos solo admiten comparaciones == y !=");
 
-		int result = ((IComparable<T>)value1!).CompareTo(value2);
+		if ((value1 is bool || value1 is Guid) &&
+			comparison != ComparisonOperators.EQUAL &&
+			comparison != ComparisonOperators.UNEQUAL)
+			throw new InvalidOperationException("Este tipo de dato solo admite comparaciones == y !=");
+
+		if (value1 is not IComparable comparable)
+			throw new ArgumentException("El valor no implementa IComparable.");
+
+		int result = comparable.CompareTo(value2);
 
 		return comparison switch
 		{
