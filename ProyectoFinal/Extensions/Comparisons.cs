@@ -1,4 +1,7 @@
-﻿namespace ProyectoFinal.Extensions;
+﻿using ProyectoFinal.Database.Data;
+using ProyectoFinal.Formatting;
+
+namespace ProyectoFinal.Extensions;
 
 public enum ComparisonOperators
 {
@@ -33,6 +36,7 @@ public static class Comparisons
 				value2 = value1 switch
 				{
 					Guid => Guid.Parse(value2.ToString()!),
+					DateTime => DateTimeFormatter.ParseDate(value2.ToString()!),
 					_ => Convert.ChangeType(value2, value1.GetType())
 				};
 			}
@@ -55,7 +59,7 @@ public static class Comparisons
 
 		if (value1 is not IComparable comparable)
 			throw new ArgumentException("El valor no implementa IComparable.");
-
+	
 		int result = comparable.CompareTo(value2);
 
 		return comparison switch

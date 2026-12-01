@@ -40,7 +40,7 @@ public partial class Inventory
 		if (dataTypes == null)
 		{
 			dataTypes = new ColumnConfig[data.GetLength(1)];
-			for (int i = 0; i < dataTypes.Length; i++) dataTypes[i] = new ColumnConfig(data[0, i].GetType().GetDataType());
+			for (int i = 0; i < dataTypes.Length; i++) dataTypes[i] = new ColumnConfig(data[0, i].GetType().GetDataType(), "");
 		}
 
 		if (columnsToPass == null) columnsToPass = new int[0];
@@ -65,7 +65,7 @@ public partial class Inventory
 		{
 			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
 
-			if (dataTypes.InRange(c)) columnLengths[c] = dataTypes[c].ToTableHeader()!.Length;
+			if (dataTypes.InRange(c)) columnLengths[c] = dataTypes[c].DataToTableHeader()!.Length;
 
 			for (int r = 0; r < data.GetLength(0); r++)
 			{
@@ -78,12 +78,15 @@ public partial class Inventory
 
 		Console.WriteLine();
 
-		WriteRowData(columns);
+		WriteRowData(null, columns);
 
 		Console.WriteLine();
 		Console.WriteLine();
 
-		WriteRowData(dataTypes.Select(x => x.ToTableHeader()).ToArray());
+		string[] names = dataTypes.Select(x => x.Name).ToArray();
+		if (string.Join("", names).Trim() != string.Empty)
+			WriteRowData(null, names);
+		WriteRowData(null, dataTypes.Select(x => x.DataToTableHeader()).ToArray());
 
 		Console.WriteLine();
 
@@ -91,12 +94,12 @@ public partial class Inventory
 		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
 		{
 			Console.WriteLine();
-			WriteRowData(arrOfArrs[r]);
+			WriteRowData(dataTypes, arrOfArrs[r]);
 		}
 
 		Console.WriteLine();
 
-		void WriteRowData<T>(T[] row, string line = "|") where T : notnull
+		void WriteRowData<T>(ColumnConfig[]? dataTypes, T[] row, string line = "|") where T : notnull
 		{
 			for (int c = 0; c < row.Length; c++)
 			{
@@ -104,7 +107,11 @@ public partial class Inventory
 
 				string spaces = new string(' ', Math.Max(columnLengths[c] - row[c].ToString()!.Length, 0));
 
-				Console.Write($"{line} {row[c].ToString()!} {spaces}");
+				string value = row[c].ToString()!;
+				if (dataTypes != null && dataTypes.InRange(c))
+					value = dataTypes[c].DataType.DataToString(row[c], true);
+
+				Console.Write($"{line} {value} {spaces}");
 			}
 		}
 	}

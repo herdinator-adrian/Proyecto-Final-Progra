@@ -5,26 +5,29 @@ namespace ProyectoFinal.Database.Data;
 
 public struct ColumnConfig 
 {
+	public string Name { get; private set; } = "";
 	public DataType DataType { get; private set; } = DataType.INT;
 
 	public bool IsModifiable { get; private set; } = true;
 	public bool IsUnique { get; private set; } = false;
 	public bool IsHidden { get; private set; } = false;
 	
-	public ColumnConfig(DataType dataType)
+	public ColumnConfig(DataType dataType, string name)
 	{
 		this.DataType = dataType;
+		Name = name;
 	}
-	public ColumnConfig(DataType dataType, params bool[] modifiers)
+	public ColumnConfig(DataType dataType, string name, params bool[] modifiers)
 	{
 		this.DataType = dataType;
+		Name = name;
 		if (modifiers.Length >= 1) this.IsModifiable = modifiers[0];
 		if (modifiers.Length >= 2) this.IsUnique = modifiers[1];
 		if (modifiers.Length >= 3) this.IsHidden = modifiers[2];
 	}
 
-	public override string ToString() => $"{DataType.ToString()}:{ColumnConfigExtensions.BoolToBinary(IsModifiable)}-{ColumnConfigExtensions.BoolToBinary(IsUnique)}";
-	public string ToTableHeader() => (
+	public override string ToString() => $"{DataType.ToString()}:{Name}:{ColumnConfigExtensions.BoolToBinary(IsModifiable)}-{ColumnConfigExtensions.BoolToBinary(IsUnique)}";
+	public string DataToTableHeader() => (
 		DataType.ToString() + " " + 
 		(!IsModifiable ? "(!M) " : "") + 
 		(IsUnique ? "(U) " : "")
@@ -36,7 +39,16 @@ public static class ColumnConfigExtensions
 	public static string ColumnsToString(this ColumnConfig[] columnConfigs) => string.Join(",", columnConfigs.Select(x => x.ToString()).ToArray());
 
 	public static DataType[] ConfigToDataTypes(this ColumnConfig[] columnConfigs) => columnConfigs.Select(x => x.DataType).ToArray();
-	public static ColumnConfig[] DataTypesToConfig(this DataType[] dataTypes) => dataTypes.Select(x => new ColumnConfig(x)).ToArray();
+	public static ColumnConfig[] DataTypesToConfig(this DataType[] dataTypes) => dataTypes.Select(x => new ColumnConfig(x, "")).ToArray();
+
+	public static int GetColumnIndexByName(ColumnConfig[] configs, string columnName)
+	{
+		try
+		{
+			return Enumerable.Range(0, configs.Length).First(c => configs[c].Name.ToLower().Trim() == columnName.ToLower().Trim());
+		}
+		catch (Exception e) { throw new ArgumentException($"No parece haber una columna llamada {columnName} en los tipos de dato {configs.ColumnsToString()}"); }
+	}
 
 	public static bool ContainsUniqueOfDataType(this ColumnConfig[] columnConfigs, DataType dataType) =>
 		columnConfigs.Any(x => x.IsUnique && x.DataType == dataType);
@@ -72,16 +84,14 @@ public static class ColumnConfigExtensions
 
 	public static ColumnConfig Parse(this string text)
 	{
-		string[] splits = text.Split(":", 2, StringSplitOptions.TrimEntries);
+		string[] splits = text.Split(":", StringSplitOptions.TrimEntries);
 
-		if (!Enum.TryParse(splits[0], true, out DataType dataType))
-		{
+		if (splits.Length != 3 || !Enum.TryParse(splits[0], true, out DataType dataType))
 			throw new ArgumentException($"El formato de {typeof(DataType).ToString()}, en \"{splits[0].ToUpper()}\" está incorrecto.");
-		}
 
-		bool[] modifiers = splits[1].Split("-", StringSplitOptions.TrimEntries).Select(x => BinaryToBool(x)).ToArray();
+		bool[] modifiers = splits[2].Split("-", StringSplitOptions.TrimEntries).Select(x => BinaryToBool(x)).ToArray();
 
-		return new ColumnConfig(dataType, modifiers);
+		return new ColumnConfig(dataType, splits[1], modifiers);
 	}
 
 	public static bool BinaryToBool(string value)

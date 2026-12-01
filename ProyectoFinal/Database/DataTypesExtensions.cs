@@ -16,7 +16,7 @@ public enum DataType
 	DATETIME,
 }
 
-public static class DataTypes
+public static class DataTypesExtensions
 {
 	private static readonly IReadOnlyDictionary<DataType, Type[]> Types =
 		new Dictionary<DataType, Type[]>
@@ -39,7 +39,7 @@ public static class DataTypes
 	public static bool AreEqual(this Type type, DataType dataType) => type.GetDataType() == dataType;
 	public static bool AreEqual(this DataType dataType, Type type) => type.AreEqual(dataType);
 
-	public static string DataToString(this DataType dataType, object data)
+	public static string DataToString(this DataType dataType, object data, bool userToSee = false)
 	{
 		switch (dataType)
 		{
@@ -51,6 +51,8 @@ public static class DataTypes
 			case DataType.DECIMAL:
 				return data.ToString()!;
 			case DataType.DATETIME:
+				if (userToSee)
+					return DateTimeFormatter.FormatUserDate((DateTime) data);
 				return DateTimeFormatter.FormatDatabaseDate((DateTime) data);
 		}
 

@@ -303,10 +303,10 @@ public static class Commands
 			return;
 		}
 
-
+		command.Action?.Invoke(command, args);
 		try
 		{
-			command.Action?.Invoke(command, args);
+			
 		}
 		catch (Exception e)
 		{
@@ -560,9 +560,9 @@ public static class Commands
 
 			Ejemplo: true o false
 
-		- datetime: fecha y hora. 
+		- datetime: fecha y hora. En formato de dd/MM/yyyy-HH:mm
 
-			Ejemplo: 
+			Ejemplo: 01/12/2026-08:38
 		""");
 
 		Formatter.WriteSubtitle("Comandos");

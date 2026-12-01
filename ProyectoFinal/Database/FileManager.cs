@@ -15,7 +15,8 @@ public class FileManager
 
 	public static void OverwriteFile(string path, string content)
 	{
-
+		if (!File.Exists(path)) return;
+		CreateFile(path, content);
 	}
 
 	public static void AddToFile(string path, string content)

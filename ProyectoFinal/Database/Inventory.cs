@@ -19,21 +19,28 @@ public partial class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="types"></param>
-	public static void NewTable(string name, DataType[] types)
+	public static void NewTable(string name, string[] columnNames, DataType[] types)
 	{
 		if (types.Length > 15)
 			throw new ArgumentException("No debería de haber más de 15 columnas en la tabla!");
 		if (types.Length == 0)
 			throw new ArgumentException("Los tipos de datos no pueden estar vacíos!");
+		if (types.Length != columnNames.Length)
+			throw new ArgumentException($"La cantidad de tipos de datos {types.Length} tiene que ser igual a la cantidad de nombres {columnNames.Length}");
+
+		ColumnConfig[] columnConfigs = new ColumnConfig[types.Length];
+		for (int i = 0; i < types.Length; i++)
+		{
+			columnConfigs[i] = new ColumnConfig(types[i], columnNames[i]);
+		}
+
+		// Esto fue añadido para cumplir los requerimientos del proyecto.
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.ID, "Id", false, true), 0);
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DECIMAL, "Precio", false, false), columnConfigs.Length);
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.STOCK, "Stock", false, true), columnConfigs.Length);
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DATETIME, "Fecha de Ingreso", false, false), columnConfigs.Length);
 
 		string path = GetPath(FileManager.AsTxt(name));
-
-		ColumnConfig[] columnConfigs = types.DataTypesToConfig();
-
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.ID, false, true), 0);
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.STOCK, false, true), columnConfigs.Length);
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DATETIME, false, false), columnConfigs.Length);
-
 		FileManager.CreateFile(path, "[" + columnConfigs.ColumnsToString() + "]");
 	}
 
@@ -274,11 +281,14 @@ public partial class Inventory
 	/// <returns></returns>
 	/// <exception cref="ArgumentException"></exception>
 	/// <exception cref="Exception"></exception>
-	public static object[] GetColumn(string name, int colIndex)
+	public static (ColumnConfig, object[]) GetColumn(string name, int colIndex)
 	{
+		ColumnConfig[] dataTypes = GetDataType(name);
 		(object[,] table, _) = GetData(name);
 
-		if (0 > colIndex || colIndex > table.GetLength(1))
+		if (!dataTypes.InRange(colIndex))
+			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
+		if (!table.InRange(0, colIndex))
 			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
 
 		object[] values = new object[table.GetLength(0)];
@@ -287,7 +297,7 @@ public partial class Inventory
 			values[r] = table[r, colIndex];
 		}
 
-		return values;
+		return (dataTypes[colIndex], values);
 	}
 
 	/// <summary>
@@ -509,15 +519,18 @@ public partial class Inventory
 	/// <param name="comparison"></param>
 	/// <returns></returns>
 	/// <exception cref="Exception"></exception>
-	public static (int[] rows, object[,] filteredData) Search(string name, object value, int columnIndex, ComparisonOperators comparison = ComparisonOperators.EQUAL)
+	public static (int[] rows, object[,] filteredData) Search(string name, string valueToSearch, int columnIndex, ComparisonOperators comparison = ComparisonOperators.EQUAL)
 	{
 		List<int> rows = new List<int>();
 		List<object[]> findings = new List<object[]>();
-		object[] column = GetColumn(name, columnIndex);
+
+		(ColumnConfig config, object[] column) = GetColumn(name, columnIndex);
+
+		object value = config.DataType.ConvertDataByDataType(valueToSearch);
 
 		for (int r = 0; r < column.Length; r++)
 		{
-			if (column[r]!.CompareObjects(value!, comparison))
+			if (column[r]!.CompareObjects(value, comparison))
 			{
 				rows.Add(r);
 				findings.Add(GetRow(name, r));
