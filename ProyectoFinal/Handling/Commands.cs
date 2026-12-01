@@ -225,7 +225,7 @@ public static class Commands
 
 				ultimasFilasAMostrar - (opcional) [entero] (e.g. 5) {Mostrará las últimas n filas.}
 
-				columnasAMostrar - (opcional) [lista] (e.g. 0,2,3...)
+				columnasAExcluir - (opcional) [lista] (e.g. 0,2,3...)
 				
 				""",
 				example = "show products 2,3",
@@ -304,10 +304,9 @@ public static class Commands
 		}
 
 
-		command.Action?.Invoke(command, args);
 		try
 		{
-			//command.Action?.Invoke(args);
+			command.Action?.Invoke(command, args);
 		}
 		catch (Exception e)
 		{
@@ -339,9 +338,9 @@ public static class Commands
 		if (!Formatter.WriteYesNoQuestion("Esta acción borrará los datos de la tabla y los reemplazará por completo con los datos dados. ¿Desea continuar?")) 
 			return;
 
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 
-		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
+		object[,] data = Inventory.ReadInputData(dataTypes, args[1..]);
 
 		Inventory.OverrideData(args[0], data);
 
@@ -352,9 +351,9 @@ public static class Commands
 
 	private static void AddData(Command command, string[] args)
 	{
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 
-		object[,] data = Inventory.ParseMatrix(dataTypes, args[1..]);
+		object[,] data = Inventory.ReadInputData(dataTypes, args[1..]);
 
 		Inventory.AddData(args[0], data);
 
@@ -365,11 +364,11 @@ public static class Commands
 
 	private static void Update(Command command, string[] args)
 	{
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 		int row = args[2].ParseToInt();
 		int col = args[3].ParseToInt();
 
-		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].ConvertDataByDataType(args[1]), row, col);
+		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].DataType.ConvertDataByDataType(args[1]), row, col);
 
 		Inventory.PrintTable(args[0]);
 
@@ -432,7 +431,7 @@ public static class Commands
 		Console.WriteLine("Los siguientes datos se modificarán de:");
 		Inventory.PrintData(data);
 
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 		int value = args[1].ParseToInt();
 		bool add = args[2].ParseToBool();
 
@@ -456,6 +455,8 @@ public static class Commands
 		if (!Formatter.WriteYesNoQuestion("¿Estás seguro de que quieres continuar?"))
 			return;
 		Inventory.GetOutOfStock(args[0]);
+
+		Inventory.PrintTable(args[0]);
 	}
 
 	private static void Show(Command command, string[] args)
@@ -463,7 +464,7 @@ public static class Commands
 		int[]? columnsToPass = null;
 		if (args.Length >= 3)
 			columnsToPass = args[2].ParseArrayToInt();
-
+		
 		int rowsToShow = 100; 
 		if (args.Length >= 2) 
 			rowsToShow = args[1].ParseToInt();
@@ -473,7 +474,7 @@ public static class Commands
 
 	private static void Search(Command command, string[] args)
 	{
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 
 		ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
 		int colIndex = args[3].ParseToInt();
@@ -485,7 +486,7 @@ public static class Commands
 	
 	private static void SearchAll(Command command, string[] args)
 	{
-		DataType[] dataTypes = Inventory.GetDataType(args[0]);
+		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 
 		(int[] rowsIndexCol, object[,] data) = Inventory.SearchAll(args[0], args[1]);
 
@@ -500,7 +501,7 @@ public static class Commands
 		for (int i = 0; i < files.Length; i++)
 		{
 			string file = Path.GetFileName(files[i]);
-			DataType[] dataTypes = Inventory.GetDataType(file);
+			DataType[] dataTypes = Inventory.GetDataType(file).ConfigToDataTypes();
 
 			Console.WriteLine($"  |- {file}  {dataTypes.ToString<DataType>()}");
 			if (i < files.Length - 1) Console.WriteLine("  |");
@@ -527,12 +528,12 @@ public static class Commands
 			if (_commands.TryGetValue(args[0], out Command c))
 			{
 				Formatter.WriteSubtitle(c.name);
-				Formatter.WriteLine(c.description);
+				Console.WriteLine(c.description);
 				Formatter.DrawLine();
 				Formatter.WriteLine("Argumentos:");
-				Formatter.WriteLine(c.argsDescription);
+				Console.WriteLine(c.argsDescription);
 				Formatter.DrawLine();
-				Formatter.WriteLine($"	[Ejemplo]: {c.example}");
+				Console.WriteLine($"	[Ejemplo]: {c.example}");
 			}
 			else
 			{
@@ -542,7 +543,7 @@ public static class Commands
 		}
 
 		Formatter.WriteSubtitle("Tipos de datos");
-		Formatter.WriteLine("""
+		Console.WriteLine("""
 		- int: números enteros. 
 
 			Ejemplo: 12
@@ -565,7 +566,7 @@ public static class Commands
 		""");
 
 		Formatter.WriteSubtitle("Comandos");
-		Formatter.WriteLine("Para ver más detalles de un comando en específico, escribe help {comando}");
+		Console.WriteLine("Para ver más detalles de un comando en específico, escribe help {comando}");
 		Formatter.DrawLine();
 		foreach (Command c in _commands.Values)
 		{

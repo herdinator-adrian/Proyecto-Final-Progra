@@ -1,4 +1,7 @@
-﻿using static System.Net.Mime.MediaTypeNames;
+﻿
+
+using ProyectoFinal.Formatting;
+using System.ComponentModel;
 
 namespace ProyectoFinal.Database.Data;
 
@@ -36,6 +39,24 @@ public static class DataTypes
 	public static bool AreEqual(this Type type, DataType dataType) => type.GetDataType() == dataType;
 	public static bool AreEqual(this DataType dataType, Type type) => type.AreEqual(dataType);
 
+	public static string DataToString(this DataType dataType, object data)
+	{
+		switch (dataType)
+		{
+			case DataType.ID:
+			case DataType.STOCK:
+			case DataType.INT:
+			case DataType.STRING:
+			case DataType.BOOL:
+			case DataType.DECIMAL:
+				return data.ToString()!;
+			case DataType.DATETIME:
+				return DateTimeFormatter.FormatDatabaseDate((DateTime) data);
+		}
+
+		throw new NotImplementedException("No se ha implementado la conversión para este tipo de dato.");
+	}
+
 	public static object ConvertDataByDataType(this DataType dataType, string data)
 	{
 		switch (dataType)
@@ -59,9 +80,29 @@ public static class DataTypes
 				if (double.TryParse(data, out double doubleN)) return doubleN;
 				break;
 			case DataType.DATETIME:
+				try
+				{
+					return DateTimeFormatter.ParseDate(data);
+				}
+				catch { }
 				break;
 		}
 
 		throw new ArgumentException($"Los datos en la cadena de tipo \"{data.GetType()}\" \"{data}\" no coincide con el tipo de dato dado {dataType.ToString()}.");
+	}
+
+	public static object GetDefaultValue(this DataType dataType)
+	{
+		return dataType switch
+		{
+			DataType.ID => Guid.NewGuid(),
+			DataType.STOCK => (uint) 1,
+			DataType.INT => 0,
+			DataType.STRING => "",
+			DataType.BOOL => false,
+			DataType.DECIMAL => 1.0,
+			DataType.DATETIME => DateTime.Now,
+			_ => ""
+		};
 	}
 }

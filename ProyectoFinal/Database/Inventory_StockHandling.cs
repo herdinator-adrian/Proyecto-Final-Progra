@@ -1,9 +1,6 @@
 ﻿using ProyectoFinal.Database.Data;
 using ProyectoFinal.Database.Files;
 using ProyectoFinal.Extensions;
-using ProyectoFinal.Formatting;
-using System.Runtime.InteropServices.ObjectiveC;
-using System.Xml.Linq;
 
 namespace ProyectoFinal.Database;
 
@@ -56,9 +53,9 @@ public partial class Inventory
 	/// <param name="dataTypes"></param>
 	/// <param name="data"></param>
 	/// <returns></returns>
-	public static object[,] SetStocksInData(int value, bool sumValue, DataType[] dataTypes, object[,] data)
+	public static object[,] SetStocksInData(int value, bool sumValue, ColumnConfig[] dataTypes, object[,] data)
 	{
-		int stockCol = GetStockColumn(dataTypes);
+		int stockCol = dataTypes.GetUniqueRowIndex(DataType.STOCK);
 
 		for (int r = 0; r < data.GetLength(0); r++)
 		{
@@ -104,28 +101,8 @@ public partial class Inventory
 	{
 		string path = GetPath(FileManager.AsTxt(name));
 
-		DataType[] dataTypes = GetDataType(name);
+		ColumnConfig[] dataTypes = GetDataType(name);
 
-		return GetStockColumn(dataTypes);
-	}
-	
-	/// <summary>
-	/// Gets the unique STOCK column index in a row of data types.
-	/// </summary>
-	/// <param name="dataTypes"></param>
-	/// <returns></returns>
-	/// <exception cref="ArgumentException"></exception>
-	private static int GetStockColumn(DataType[] dataTypes)
-	{
-		int[] indexes = dataTypes
-			.Select((value, index) => new { value, index })
-			.Where(x => Equals(x.value, DataType.STOCK))
-			.Select(x => x.index)
-			.ToArray();
-
-		if (indexes.Length != 1)
-			throw new ArgumentException($"Hay ninguna o más de una columna {DataType.STOCK} en la datos dados. Tiene que haber solo una.");
-
-		return indexes[0];
+		return dataTypes.GetUniqueRowIndex(DataType.STOCK);
 	}
 }

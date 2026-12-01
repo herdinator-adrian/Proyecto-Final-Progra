@@ -19,7 +19,7 @@ public partial class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="types"></param>
-	public static void NewTable(string name, DataType[] types, bool makeUniqueIdColumn = true)
+	public static void NewTable(string name, DataType[] types)
 	{
 		if (types.Length > 15)
 			throw new ArgumentException("No debería de haber más de 15 columnas en la tabla!");
@@ -28,20 +28,13 @@ public partial class Inventory
 
 		string path = GetPath(FileManager.AsTxt(name));
 
-		if (makeUniqueIdColumn)
-		{
-			if (types[0] == DataType.ID)
-				throw new ArgumentException($"No debería de haber una columna de {DataType.ID.ToString()} al comienzo de los tipos de datos dados: {types.ToString<DataType>()}");
+		ColumnConfig[] columnConfigs = types.DataTypesToConfig();
 
-			types = types.InsertValue(DataType.ID, 0);
-		}
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.ID, false, true), 0);
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.STOCK, false, true), columnConfigs.Length);
+		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DATETIME, false, false), columnConfigs.Length);
 
-		if (types[types.Length - 1] == DataType.STOCK)
-			throw new ArgumentException($"No debería de haber una columna de {DataType.STOCK.ToString()} al final de los tipos de datos dados: {types.ToString<DataType>()}");
-
-		types = types.AppendValue(DataType.STOCK);
-
-		FileManager.CreateFile(path, "[" + types.ToString<DataType>() + "]");
+		FileManager.CreateFile(path, "[" + columnConfigs.ColumnsToString() + "]");
 	}
 
 	/// <summary>
@@ -54,7 +47,7 @@ public partial class Inventory
 	{
 		string path = GetPath(FileManager.AsTxt(name));
 
-		DataType[] dataTypes = GetDataType(name);
+		ColumnConfig[] dataTypes = GetDataType(name);
 
 		if (!TableExists(name))
 		{
@@ -64,7 +57,7 @@ public partial class Inventory
 		// Adds the data firstly to the current file to check if any exceptions may happen.
 		AddData(name, newData);
 
-		FileManager.CreateFile(path, "[" + dataTypes.ToString<DataType>() + "]");
+		FileManager.CreateFile(path, "[" + dataTypes.ColumnsToString() + "]");
 
 		AddData(name, newData);
 	}
@@ -83,42 +76,40 @@ public partial class Inventory
 			throw new Exception($"La tabla en {name} no existe.");
 		}
 
-		DataType[] dataTypes = GetDataType(name);
+		ColumnConfig[] dataTypes = GetDataType(name);
 
-		if (!IsMatrixDataType(dataTypes, table))
+		if (!IsMatrixDataType(dataTypes.ConfigToDataTypes(), table))
 		{
 			throw new ArgumentException($"Los datos para añadir no coinciden con los tipos de dato de la tabla {name}.\n" +
 				$"{Helper.ToString(dataTypes)}");
 		}
 
-		string data = Helper.ToString(table);
+		string data = FormatDataToTxt(dataTypes.ConfigToDataTypes(), table);
 
 		FileManager.AddToFile(path, data.Trim());
 	}
 
 	/// <summary>
-	/// Adds a row of data to a table.
+	/// Formats a data matrix to a string that can be read afterwards as a data table.
+	/// Does not include the data types row format.
 	/// </summary>
-	/// <param name="name"></param>
-	/// <param name="row"></param>
+	/// <param name="mat"></param>
+	/// <param name="separator"></param>
 	/// <returns></returns>
-	public static void AddData(string name, object[] row)
+	public static string FormatDataToTxt(DataType[] dataTypes, object[,] mat, string separator = ",")
 	{
-		string path = GetPath(FileManager.AsTxt(name));
-
-		if (!File.Exists(path))
+		string text = "";
+		for (int f = 0; f < mat.GetLength(0); f++)
 		{
-			throw new Exception($"La tabla en {name} no existe.");
+			for (int c = 0; c < mat.GetLength(1); c++)
+			{
+				text += dataTypes[c].DataToString(mat[f, c]);
+				if (c < mat.GetLength(1) - 1) text += separator;
+			}
+			if (f < mat.GetLength(0) - 1) text += "\n";
 		}
 
-		DataType[] dataTypes = GetDataType(name);
-
-		if (!IsRowDataType(dataTypes, row))
-		{
-			throw new ArgumentException($"Los datos para añadir no coinciden con los tipos de dato de la tabla {name}.");
-		}
-
-		FileManager.AddToFile(path, row.ToString<object>().Trim());
+		return text;
 	}
 
 	/// <summary>
@@ -133,18 +124,18 @@ public partial class Inventory
 	{
 		string path = GetPath(FileManager.AsTxt(name));
 		
-		DataType[] dataTypes = GetDataType(name);
+		ColumnConfig[] dataTypes = GetDataType(name);
 
 		(object[,] data, _) = GetData(name);
 
-		if (dataTypes[column] == DataType.STOCK)
-			throw new ArgumentException($"No se puede cambiar el valor de una columna de tipo {DataType.STOCK} de esta forma. Para información, usa el comando \"help\".");
+		if (!dataTypes[column].IsModifiable)
+			throw new ArgumentException($"No se puede cambiar el valor de la columna, porque no es modificable (!M).");
 
 		if (!data.InRange(row, column))
 			throw new ArgumentException($"Los valores dados de fila {row} y columna {column} están fuera de rango en la tabla.");
 
-		if (!dataTypes[column].AreEqual(value.GetType()))
-			throw new ArgumentException($"El valor dado es tipo {value.GetType()}, cuando la columna solo acepta valores {dataTypes[column].GetTypeByDataType()}");
+		if (!dataTypes[column].DataType.AreEqual(value.GetType()))
+			throw new ArgumentException($"El valor dado es tipo {value.GetType()}, cuando la columna solo acepta valores {dataTypes[column].DataType.GetTypeByDataType()}");
 
 		object past = data[row, column];
 
@@ -229,8 +220,8 @@ public partial class Inventory
 	{
 		string[] rows = GetRawDataInRows(name);
 
-		DataType[] dataTypes = GetDataType(name);
-		object[,] data = ParseMatrix(dataTypes, rows);
+		ColumnConfig[] dataTypes = GetDataType(name);
+		object[,] data = ReadData(dataTypes, rows);
 
 		return (data, Enumerable.Range(0, data.GetLength(0)).ToArray());
 	}
@@ -249,9 +240,9 @@ public partial class Inventory
 		if (0 > index || index > rows.Length)
 			throw new ArgumentException($"El índice {index} en filas está fuera de rango en la tabla {name}.");
 
-		DataType[] dataTypes = GetDataType(name);
+		ColumnConfig[] dataTypes = GetDataType(name);
 
-		return ParseArray(dataTypes, rows[index]);
+		return ReadRow(dataTypes, rows[index]);
 	}
 	
 	/// <summary>
@@ -300,7 +291,7 @@ public partial class Inventory
 	}
 
 	/// <summary>
-	/// Parse each object in a text separated by commas (,). 
+	/// Parse each object in a text separated by commas (,), creating a new row with preestablished values.
 	/// It must follow the order of the data types array and be the same type.
 	/// Example:
 	/// dataTypes = { INT, FLOAT, STRING }
@@ -309,7 +300,7 @@ public partial class Inventory
 	/// <param name="dataTypes"></param>
 	/// <param name="text"></param>
 	/// <returns></returns>
-	public static object[] ParseArray(DataType[] dataTypes, string text, string splitter = ",")
+	public static object[] ReadInputRow(ColumnConfig[] dataTypes, string text, string splitter = ",")
 	{
 		if (string.IsNullOrEmpty(text))
 		{
@@ -318,27 +309,33 @@ public partial class Inventory
 
 		string[] elementsInRow = text.Trim().Split(splitter, StringSplitOptions.TrimEntries);
 
-		int offset = dataTypes[0] == DataType.ID && !Guid.TryParse(elementsInRow[0], out Guid result) ? 1 : 0;
+		object[] data = new object[dataTypes.Length];
 
-		object[] data = new object[elementsInRow.Length + offset];
+		// Not modifiable values will be ignored.
+		int modifiableLength = dataTypes.Where(x => !x.IsModifiable).ToArray().Length;
+		if (elementsInRow.Length != dataTypes.Length - modifiableLength)
+			throw new ArgumentException($"La cantidad de valores {elementsInRow.Length} no coincide con la cantidad de columnas {dataTypes.Length - modifiableLength}.");
 
-		// Adds a newly generated unique guid value to a row that does not have an id type in position 0, and the data types does.
-		if (offset == 1)
-			data[0] = Guid.NewGuid();
-
-		if (elementsInRow.Length != dataTypes.Length - offset)
-			throw new ArgumentException("La cantidad de valores no coincide con la cantidad de columnas.");
-
-		for (int c = 0; c < elementsInRow.Length; c++)
+		int i = 0;
+		for (int c = 0; c < dataTypes.Length; c++)
 		{
-			data[c + offset] = dataTypes[c + offset].ConvertDataByDataType(elementsInRow[c].Trim());
+			// Will give a default value if not modifiable.
+			if (!dataTypes[c].IsModifiable)
+			{
+				data[c] = dataTypes[c].DataType.GetDefaultValue();
+				continue;
+			}
+
+			// The rest of the data will be directly converted by the data type.
+			data[c] = dataTypes[c].DataType.ConvertDataByDataType(elementsInRow[i].Trim());
+			i++;
 		}
 
 		return data;
 	}
 
 	/// <summary>
-	/// Parses each object in list of strings to parse and returns a matrix.
+	/// Parses each object in list of strings to parse and returns a matrix, handling column modifiers.
 	/// It must follow the order of the data types array and be the same type.
 	/// Example:
 	/// dataTypes = { INT, FLOAT, STRING }
@@ -347,7 +344,69 @@ public partial class Inventory
 	/// <param name="dataTypes"></param>
 	/// <param name="rows"></param>
 	/// <returns></returns>
-	public static object[,] ParseMatrix(DataType[] dataTypes, string[] rows, string splitter = ",")
+	public static object[,] ReadInputData(ColumnConfig[] dataTypes, string[] rows, string splitter = ",")
+	{
+		if (rows.Length == 0)
+		{
+			return new object[,] { };
+		}
+
+		object[][] data = new object[rows.Length][];
+		for (int r = 0; r < rows.Length; r++)
+		{
+			data[r] = ReadInputRow(dataTypes, rows[r]);
+		}
+
+		return data.ToMatrix();
+	}
+
+	/// <summary>
+	/// Parse each object in a text separated by commas (,), does not handle column modifiers.
+	/// It must follow the order of the data types array and be the same type.
+	/// Example:
+	/// dataTypes = { INT, FLOAT, STRING }
+	/// text = "0,1.5f,Hello
+	/// </summary>
+	/// <param name="dataTypes"></param>
+	/// <param name="text"></param>
+	/// <param name="splitter"></param>
+	/// <returns></returns>
+	/// <exception cref="ArgumentException"></exception>
+	public static object[] ReadRow(ColumnConfig[] dataTypes, string text, string splitter = ",")
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			throw new ArgumentException("El texto que está tratando de convertir está vacío.");
+		}
+
+		string[] elementsInRow = text.Trim().Split(splitter, StringSplitOptions.TrimEntries);
+
+		object[] data = new object[dataTypes.Length];
+
+		// Not modifiable values will be ignored.
+		if (elementsInRow.Length != dataTypes.Length)
+			throw new ArgumentException($"La cantidad de valores {elementsInRow.Length} no coincide con la cantidad de columnas {dataTypes.Length}.");
+
+		for (int c = 0; c < dataTypes.Length; c++)
+		{
+			// The rest of the data will be directly converted by the data type.
+			data[c] = dataTypes[c].DataType.ConvertDataByDataType(elementsInRow[c].Trim());
+		}
+
+		return data;
+	}
+
+	/// <summary>
+	/// Parses each object in list of strings to parse and returns a matrix. Does not handle column modifiers.
+	/// It must follow the order of the data types array and be the same type.
+	/// Example:
+	/// dataTypes = { INT, FLOAT, STRING }
+	/// rows = { "0,1.5f,Hello", "1,9.4f,Goodbye" }
+	/// </summary>
+	/// <param name="dataTypes"></param>
+	/// <param name="rows"></param>
+	/// <returns></returns>
+	public static object[,] ReadData(ColumnConfig[] dataTypes, string[] rows, string splitter = ",")
 	{ 
 		if (rows.Length == 0)
 		{
@@ -357,7 +416,7 @@ public partial class Inventory
 		object[][] data = new object[rows.Length][];
 		for (int r = 0; r < rows.Length; r++)
 		{
-			data[r] = ParseArray(dataTypes, rows[r]);
+			data[r] = ReadRow(dataTypes, rows[r]);
 		}
 
 		return data.ToMatrix();
@@ -373,7 +432,7 @@ public partial class Inventory
 	/// <param name="dataTypes"></param>
 	/// <param name="content"></param>
 	/// <returns></returns>
-	public static object[,] ParseMatrix(DataType[] dataTypes, string content, string rowSplitter = "\n", string columnSplitter = ",")
+	public static object[,] ParseMatrix(ColumnConfig[] dataTypes, string content, string rowSplitter = "\n", string columnSplitter = ",")
 	{
 		if (string.IsNullOrEmpty(content))
 		{
@@ -382,7 +441,7 @@ public partial class Inventory
 
 		string[] rows = content.Trim().Split(rowSplitter, StringSplitOptions.RemoveEmptyEntries);
 
-		return ParseMatrix(dataTypes, rows, columnSplitter);
+		return ReadData(dataTypes, rows, columnSplitter);
 	}
 
 	/// <summary>
@@ -415,7 +474,7 @@ public partial class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <returns></returns>
-	public static DataType[] GetDataType(string name)
+	public static ColumnConfig[] GetDataType(string name)
 	{
 		string path = GetPath(FileManager.AsTxt(name));
 		string content = FileManager.ReadFile(path).Trim();
@@ -436,8 +495,8 @@ public partial class Inventory
 		}
 
 		// Get data types from a table.
-		DataType[] dataTypes = dataTypeRow.ParseToEnum<DataType>();
-		return dataTypes;
+		ColumnConfig[] columnConfigs = dataTypeRow.ParseToArray();
+		return columnConfigs;
 	}
 
 	/// <summary>
@@ -503,97 +562,6 @@ public partial class Inventory
 		if (findings.Count == 0) throw new Exception($"No se encontraron valores del valor {value} en de la tabla {name}.");
 
 		return (rows.ToArray(), findings.ToArray().ToMatrix());
-	}
-
-	/// <summary>
-	/// Prints a data table.
-	/// </summary>
-	/// <param name="name"></param>
-	/// <param name="rowsToShow"></param>
-	/// <param name="columnsToPass"></param>
-	public static void PrintTable(string name, int rowsToShow = 1000, int[]? columnsToPass = null)
-	{
-		Console.WriteLine();
-		Formatter.WriteSubtitle(name.Capitalize());
-
-		(object[,] data, int[] rowsIndexes) = GetData(name);
-
-		DataType[] dataTypes = GetDataType(name);
-
-		PrintData(data, dataTypes, rowsIndexes, rowsToShow, columnsToPass);
-	}
-
-	/// <summary>
-	/// Prints a matrixes data.
-	/// </summary>
-	/// <param name="data"></param>
-	public static void PrintData(object[,] data, DataType[]? dataTypes = null, int[]? rows = null, int rowsToShow = 100, int[]? columnsToPass = null)
-	{
-		if (data.Length == 0)
-		{
-			Console.WriteLine("No data.");
-			return;
-		}
-
-		if (rows == null)
-			rows = Enumerable.Range(0, data.GetLength(0)).ToArray();
-
-		if (dataTypes == null)
-		{
-			dataTypes = new DataType[data.GetLength(1)];
-			for (int i = 0; i < dataTypes.Length; i++) dataTypes[i] = data[0, i].GetType().GetDataType();
-		}
-
-		data = data.AppendColumn(rows);
-		int[] columnLengths = new int[data.GetLength(1)];
-
-		for (int c = 0; c < data.GetLength(1); c++)
-		{
-			if (columnsToPass != null && columnsToPass.Contains(c)) continue;
-
-			if (dataTypes.InRange(c)) columnLengths[c] = dataTypes[c].ToString()!.Length;
-
-			for (int r = 0; r < data.GetLength(0); r++)
-			{
-				int size = data[r, c].ToString()!.Length;
-
-				if (columnLengths[c] < size)
-					columnLengths[c] = size;
-			}
-		}
-
-		Console.WriteLine();
-
-		WriteRowData(dataTypes);
-
-		Console.WriteLine();
-
-		object[][] arrOfArrs = data.ToArrayOfArrays();
-		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
-		{
-			Console.WriteLine();
-			WriteRowData(arrOfArrs[r]);
-		}
-
-		Console.WriteLine();
-
-		void WriteRowData<T>(T[] row) where T : notnull
-		{
-			for (int c = 0; c < row.Length; c++)
-			{
-				if (columnsToPass != null && columnsToPass.Contains(c)) continue;
-
-				/*if (columnLengths[c] < d[c].ToString()!.Length)
-				{
-					Console.WriteLine($"Error en columna {c}: {columnLengths[c]} < {d[c].ToString()!.Length}");
-					break;
-				}*/
-
-				string spaces = new string(' ', Math.Max(columnLengths[c] - row[c].ToString()!.Length, 0));
-
-				Console.Write($"| {row[c].ToString()!} {spaces}");
-			}
-		}
 	}
 
 	#region HELPER
