@@ -93,7 +93,7 @@ public static class Commands
 
 				fila - [entero] (e.g. 0 a rango de filas)
 
-				columna - [entero] (e.g. 0 a rango de columnas)
+				columna - [entero o texto] (e.g. 0 a rango de columnas o nombre de la columna si aplica)
 				""",
 				example = "update users Ramírez 1 2",
 				Action = Update,
@@ -121,7 +121,7 @@ public static class Commands
 				
 					valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
 				
-					índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
+					columna - [entero o texto] (e.g. 0 a rango de columnas o nombre de la columna si aplica)
 				""",
 				example = "delete users 1,2; delete users == Ramírez 2",
 				Action = Delete,
@@ -157,7 +157,7 @@ public static class Commands
 				
 					valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
 				
-					índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
+					columna - [entero o texto] (e.g. 0 a rango de columnas o nombre de la columna si aplica)
 				""",
 				example = "stock productos 10 true 2; stock productos 10 false == Computadoras 2",
 				Action = SetStock,
@@ -205,7 +205,7 @@ public static class Commands
 
 				valorParaComparar - [valor] (e.g. texto...) {Comparará este valor con todos los valores de la columna elegida con el índice para devolver las filas que coinciden.}
 
-				índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
+				columna - [entero o texto] (e.g. 0 a rango de columnas o nombre de la columna si aplica)
 				""",
 				example = "search products == computadoras 1",
 				Action = Search,
@@ -239,7 +239,7 @@ public static class Commands
 
 				ultimasFilasAMostrar - (opcional) [entero] (e.g. 5) {Mostrará las últimas n filas.}
 
-				columnasAExcluir - (opcional) [lista] (e.g. 0,2,3...)
+				columnasAExcluir - (opcional) [lista de enteros] (e.g. 0,2,3...)
 				
 				""",
 				example = "show products 2,3",
@@ -382,7 +382,7 @@ public static class Commands
 	{
 		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 		int row = args[2].ParseToInt();
-		int col = args[3].ParseToInt();
+		int col = TryGetColumn(args[0], args[3]);
 
 		(object pastVal, object newVal) = Inventory.UpdateData(args[0], dataTypes[col].DataType.ConvertDataByDataType(args[1]), row, col);
 
@@ -406,9 +406,9 @@ public static class Commands
 		else if (args.Length == 4)
 		{
 			ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
-			int colIndex = args[3].ParseToInt();
+			int col = TryGetColumn(args[0], args[3]);
 
-			(rows, data) = Inventory.Search(args[0], args[2], colIndex, comparison);
+			(rows, data) = Inventory.Search(args[0], args[2], col, comparison);
 		}
 
 		Console.WriteLine("Los siguientes datos serán eliminados:");
@@ -439,9 +439,9 @@ public static class Commands
 		else if (args.Length == 6)
 		{
 			ComparisonOperators comparison = Comparisons.ParseComparison(args[3]);
-			int colIndex = args[5].ParseToInt();
+			int col = TryGetColumn(args[0], args[5]);
 
-			(rows, data) = Inventory.Search(args[0], args[4], colIndex, comparison);
+			(rows, data) = Inventory.Search(args[0], args[4], col, comparison);
 		}
 
 		Console.WriteLine("Los siguientes datos se modificarán de:");
@@ -522,9 +522,9 @@ public static class Commands
 		ColumnConfig[] dataTypes = Inventory.GetDataType(args[0]);
 
 		ComparisonOperators comparison = Comparisons.ParseComparison(args[1]);
-		int colIndex = args[3].ParseToInt();
+		int col = TryGetColumn(args[0], args[3]);
 
-		(int[] rowsIndexCol, object[,] data) = Inventory.Search(args[0], args[2], colIndex, comparison);
+		(int[] rowsIndexCol, object[,] data) = Inventory.Search(args[0], args[2], col, comparison);
 
 		Inventory.PrintData(data, dataTypes, rowsIndexCol);
 	}
@@ -628,4 +628,24 @@ public static class Commands
 	}
 
 	public static void Exit() => Environment.Exit(0);
+
+	#region Helper
+
+	private static int TryGetColumn(string name, string arg)
+	{
+		if (int.TryParse(arg, out int col))
+			return col;
+
+		ColumnConfig[] dataTypes = Inventory.GetDataType(name);
+		try
+		{
+			return dataTypes.GetColumnIndexByName(arg);
+		}
+		catch
+		{
+			throw new ArgumentException($"La columna con el índice o nombre {arg} no existe en la tabla {name}.");
+		}
+	}
+
+	#endregion
 }
