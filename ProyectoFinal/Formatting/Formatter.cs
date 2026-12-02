@@ -5,14 +5,9 @@ public static class Formatter
 	const int textWriteAnimationPause = 10;
 
 	const int charsToWritePerWait = 5;
-	/// <summary>
-	/// Writes a new line animated.
-	/// </summary>
-	/// <param name="text"></param>
-	public static void WriteLine(string text, bool animated = true, int animationSpeed = charsToWritePerWait)
-	{
-		Console.WriteLine();
 
+	public static void Write(string text, bool animated = true, int animationSpeed = charsToWritePerWait)
+	{
 		if (!animated)
 		{
 			Console.WriteLine(text);
@@ -26,7 +21,7 @@ public static class Formatter
 			{
 				Console.WriteLine();
 			}
-				
+
 			string newWord = word + " ";
 			int i = 0;
 			while (i < newWord.Length)
@@ -40,10 +35,19 @@ public static class Formatter
 					i++;
 				}
 			}
-			
-		}
 
+		}
+	}
+
+	/// <summary>
+	/// Writes a new line animated.
+	/// </summary>
+	/// <param name="text"></param>
+	public static void WriteLine(string text, bool animated = true, int animationSpeed = charsToWritePerWait)
+	{
 		Console.WriteLine();
+
+		Write(text, animated, animationSpeed);
 	}
 
 	/// <summary>

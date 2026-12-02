@@ -9,9 +9,10 @@ public class Program
 	{
 		Directory.CreateDirectory("data");
 
-		Console.WriteLine("=== Bienvenido a File Manager ===");
-		//Commands.Help();
-		Console.WriteLine("You can leave anytime using the command \"exit\" or Ctrl+C.\n");
+		Console.WriteLine("=== Bienvenido a Sistema de Gestión de Inventario ===");
+		Console.WriteLine("Para ver los comandos y más información, escriba el comando \"help\".");
+		Console.WriteLine("Puedes abandonar cuando necesites usando el comando \"exit\" o Ctrl+C.");
+		Console.WriteLine();
 
 		while (true)
 		{
