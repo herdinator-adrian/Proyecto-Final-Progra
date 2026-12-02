@@ -1,10 +1,11 @@
 ﻿using System.Text.RegularExpressions;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace ProyectoFinal.Extensions;
 
 public static class Helper
 {
+
+
 	public static int ParseToInt(this string text)
 	{
 		try { return int.Parse(text); }
@@ -126,6 +127,24 @@ public static class Helper
 			}
 
 			data[i] = arr[indexFound ? i - 1 : i];
+		}
+		return data;
+	}
+
+	public static T[] RemoveValue<T>(this T[] arr, T value) where T : notnull
+	{
+		bool elementFound = false;
+		T[] data = new T[arr.Length - 1];
+
+		for (int i = 0; i < data.Length; i++)
+		{
+			if (arr[i].Equals(value))
+			{
+				elementFound = true;
+				continue;
+			}
+
+			data[elementFound ? i - 1 : i] = arr[i];
 		}
 		return data;
 	}

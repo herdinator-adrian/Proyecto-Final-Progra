@@ -9,6 +9,7 @@ namespace ProyectoFinal.Database;
 
 public partial class Inventory
 {
+	const int maxColumns = 10;
 	private const string dataPath = "data";
 	private static string GetPath(string path) => Path.Combine(dataPath, path);
 	public static string[] GetTables() => FileManager.GetFiles(dataPath);
@@ -19,29 +20,80 @@ public partial class Inventory
 	/// </summary>
 	/// <param name="name"></param>
 	/// <param name="types"></param>
-	public static void NewTable(string name, string[] columnNames, DataType[] types)
+	public static void NewTable(string name, ColumnConfig[] columnConfigs)
 	{
-		if (types.Length > 15)
-			throw new ArgumentException("No debería de haber más de 15 columnas en la tabla!");
-		if (types.Length == 0)
+		if (columnConfigs.Length > maxColumns)
+			throw new ArgumentException("No debería de haber más de " + maxColumns + " columnas en la tabla!");
+		if (columnConfigs.Length == 0)
 			throw new ArgumentException("Los tipos de datos no pueden estar vacíos!");
-		if (types.Length != columnNames.Length)
-			throw new ArgumentException($"La cantidad de tipos de datos {types.Length} tiene que ser igual a la cantidad de nombres {columnNames.Length}");
-
-		ColumnConfig[] columnConfigs = new ColumnConfig[types.Length];
-		for (int i = 0; i < types.Length; i++)
-		{
-			columnConfigs[i] = new ColumnConfig(types[i], columnNames[i]);
-		}
-
-		// Esto fue añadido para cumplir los requerimientos del proyecto.
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.ID, "Id", false, true), 0);
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DECIMAL, "Precio", false, false), columnConfigs.Length);
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.STOCK, "Stock", false, true), columnConfigs.Length);
-		columnConfigs = columnConfigs.AddColumn(new ColumnConfig(DataType.DATETIME, "Fecha de Ingreso", false, false), columnConfigs.Length);
 
 		string path = GetPath(FileManager.AsTxt(name));
 		FileManager.CreateFile(path, "[" + columnConfigs.ColumnsToString() + "]");
+	}
+
+	/// <summary>
+	/// Parses Column configs by the column data types and their names and adds special obligatory configs. 
+	/// In this format: Type:name,Type:name
+	/// Example:
+	/// Int:Id,String:Name,Decimal:Price
+	/// </summary>
+	/// <param name="columns"></param>
+	public static ColumnConfig[] ParseColumnDataTypes(string[] columns)
+	{
+		Dictionary<int, ColumnConfig> specialConfigs = new Dictionary<int, ColumnConfig>
+		{
+			{
+				0,
+				new ColumnConfig(DataType.ID, "Id", false, true)
+			},
+			{
+				-3,
+				new ColumnConfig(DataType.DECIMAL, "Precio", true, false)
+			},
+			{
+				-2,
+				new ColumnConfig(DataType.STOCK, "Stock", false, true)
+			},
+			{
+				-1,
+				new ColumnConfig(DataType.DATETIME, "Fecha_de_Ingreso", false, false)
+			},
+		};
+
+		int splitIndex = 0;
+		ColumnConfig[] columnConfigs = new ColumnConfig[columns.Length + specialConfigs.Count];
+		// Firstly assign special configs to avoid having duplicated names or uniques.
+		for (int i = 0; i < columnConfigs.Length; i++)
+		{
+			if (specialConfigs.TryGetValue(i, out ColumnConfig value) || specialConfigs.TryGetValue(i - columnConfigs.Length, out value))
+			{
+				columnConfigs[i] = value;
+				continue;
+			}
+		}
+
+		for (int i = 0; i < columnConfigs.Length; i++)
+		{
+			if (specialConfigs.TryGetValue(i, out ColumnConfig value) || specialConfigs.TryGetValue(i - columnConfigs.Length, out value))
+				continue;
+
+			string[] s = columns[splitIndex].Split(":");
+
+			// Prevents having a column with duplicated names.
+			if (s.Length > 1 && specialConfigs.Values.Select(x => x.Name.ToLower().Trim()).Contains(s[1].ToLower().Trim()))
+				continue;
+
+			if (!Enum.TryParse(s[0], true, out DataType dataType))
+				throw new ArgumentException($"El tipo de dato {s[0]} no existe. Para más información, escribe el commando \"help\".");
+
+			if (columnConfigs.ContainsUniqueOfDataType(dataType))
+				throw new ArgumentException($"La tabla ya contiene un tipo de dato único {dataType.ToString()}. No puedes crear la tabla con otro tipo {dataType.ToString()}");
+
+			columnConfigs[i] = new ColumnConfig(dataType, s.Length == 1 ? "" : s[1]);
+			splitIndex++;
+		}
+
+		return columnConfigs;
 	}
 
 	/// <summary>
@@ -324,7 +376,8 @@ public partial class Inventory
 		// Not modifiable values will be ignored.
 		int modifiableLength = dataTypes.Where(x => !x.IsModifiable).ToArray().Length;
 		if (elementsInRow.Length != dataTypes.Length - modifiableLength)
-			throw new ArgumentException($"La cantidad de valores {elementsInRow.Length} no coincide con la cantidad de columnas {dataTypes.Length - modifiableLength}.");
+			throw new ArgumentException($"La cantidad de valores {elementsInRow.Length} no coincide con la cantidad de columnas {dataTypes.Length - modifiableLength}." +
+				$" Puede ser que se esté intentando modificar columnas no modificables (!M)?");
 
 		int i = 0;
 		for (int c = 0; c < dataTypes.Length; c++)

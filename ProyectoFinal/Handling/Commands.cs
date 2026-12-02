@@ -35,15 +35,15 @@ public static class Commands
 			"create", new Command
 			{
 				name = "create",
-				description = "Crea una nueva tabla con los tipos de datos dados.",
+				description = "Crea una nueva tabla con los tipos de datos dados y permite dar un nombre a cada columna.",
 				minArgs = 2,
 				maxArgs = 2,
 				argsDescription = """
 				nombre - [texto] (e.g. productos)
 
-				tiposDeDato - [tipos de dato] (e.g. int,string,bool,decimal,datetime...)
+				tiposDeDato - [combinación tipo de dato con nombre] (e.g. int:contador,string:nombre,bool:enVenta,decimal:precio,datetime:cumpleaños...)
 				""",
-				example = "create users int,string,decimal",
+				example = "create users int:índice,string:nombre,decimal:salario",
 				Action = Create,
 			}
 		},
@@ -123,7 +123,7 @@ public static class Commands
 				
 					índiceDeColumna - [entero] (e.g. 5) {Él índice de los valores de la columna con la que se comparará el valor dado.}
 				""",
-				example = "delete users 1,2;help  delete users == Ramírez 2",
+				example = "delete users 1,2; delete users == Ramírez 2",
 				Action = Delete,
 			}
 		},
@@ -131,7 +131,7 @@ public static class Commands
 			"stock", new Command
 			{
 				name = "stock",
-				description = "Modifica el valor de stock de una o varias filas.",
+				description = "Modifica el valor de stock de una o varias filas en una tabla.",
 				minArgs = 4,
 				maxArgs = 6,
 				argsDescription = """
@@ -142,7 +142,7 @@ public static class Commands
 
 					valorDeStock - [entero] (e.g. 10)
 
-					añadirValor - [booleano] (e.g. true) {Determinará si el valorDeStock será añadido o será directamente establecido.}
+					añadirValor - [booleano] (e.g. true o false) {Determinará si el valorDeStock será añadido/restado (true) o será directamente establecido (false).}
 
 					fila - [lista de enteros] (e.g. 0 a rango de filas: 0,1,3,4...)
 
@@ -151,7 +151,7 @@ public static class Commands
 
 					valorDeStock - [entero] (e.g. 10)
 
-					añadirValor - [booleano] (e.g. true) {Determinará si el valorDeStock será añadido o será directamente establecido.}
+					añadirValor - [booleano] (e.g. true o false) {Determinará si el valorDeStock será añadido/restado (true) o será directamente establecido (false).}
 
 					comparación - [comparación] (e.g. > (mayor), < (menor a), = (igual), != (diferente de)...) {Determinará cómo se comparará el valor para comparar con los datos de la columna elegida.}
 				
@@ -161,6 +161,20 @@ public static class Commands
 				""",
 				example = "stock productos 10 true 2; stock productos 10 false == Computadoras 2",
 				Action = SetStock,
+			}
+		},
+		{
+			"total_value", new Command
+			{
+				name = "total_value",
+				description = "Muestra el valor total del inventario de cada producto en una tabla (precio * stock).",
+				minArgs = 1,
+				maxArgs = 1,
+				argsDescription = """
+				nombre - [texto] (e.g. productos)
+				""",
+				example = "total_value productos",
+				Action = TotalValue,
 			}
 		},
 		{
@@ -181,7 +195,7 @@ public static class Commands
 			"search", new Command
 			{
 				name = "search",
-				description = "Busca comparando un valor con los valores de una determinada columna, mostrando todas las filas que coinciden en una tabla.",
+				description = "Busca comparando un valor con los valores de una determinada columna en una tabla, mostrando todas las filas que coinciden.",
 				minArgs = 4,
 				maxArgs = 4,
 				argsDescription = """
@@ -236,7 +250,7 @@ public static class Commands
 			"tables", new Command
 			{
 				name = "tables",
-				description = "Muestra una vista que enseña todas las tablas que se han creado.",
+				description = "Muestra una vista de todas las tablas que se han creado.",
 				minArgs = 0,
 				maxArgs = 0,
 				argsDescription = """
@@ -264,7 +278,7 @@ public static class Commands
 			"help", new Command
 			{
 				name = "help",
-				description = "Despliega un menú de información sobre las acciones.",
+				description = "Despliega un menú de información sobre los comandos.",
 				minArgs = 0,
 				maxArgs = 1,
 				argsDescription = """
@@ -303,10 +317,10 @@ public static class Commands
 			return;
 		}
 
-		command.Action?.Invoke(command, args);
+		//command.Action?.Invoke(command, args);
 		try
 		{
-			
+			command.Action?.Invoke(command, args);
 		}
 		catch (Exception e)
 		{
@@ -317,7 +331,7 @@ public static class Commands
 
 	private static void Create(Command command, string[] args)
 	{
-		DataType[] dataTypes = Inventory.ParseDataTypes(args[1]);
+		string[] splits = args[1].Split(",", StringSplitOptions.TrimEntries);
 
 		if (Inventory.TableExists(args[0]))
 		{
@@ -326,7 +340,9 @@ public static class Commands
 			if (!Formatter.WriteYesNoQuestion("¿Desea reescribirlo?")) return;
 		}
 
-		Inventory.NewTable(args[0], dataTypes);
+		ColumnConfig[] columnConfigs = Inventory.ParseColumnDataTypes(splits);
+
+		Inventory.NewTable(args[0], columnConfigs);
 
 		Inventory.PrintTable(args[0]);
 
@@ -449,6 +465,33 @@ public static class Commands
 		LogManager.AddLog(command, $"Valores de stock modificados en las filas {rows.ToString(", ")} en la tabla \"{args[0]}\" de forma exitosa.");
 	}
 
+	private static void TotalValue(Command command, string[] args)
+	{
+		ColumnConfig[] configs = Inventory.GetDataType(args[0]);
+		(object[,] data, int[] rowIndexes) = Inventory.GetData(args[0]);
+
+		string[] columnNames = { "Precio", "Stock", "Id" };
+
+		int[] columnIndexes = columnNames.Select(x => configs.GetColumnIndexByName(x)).ToArray();
+		int priceCol = columnIndexes[0];
+		int stockCol = columnIndexes[1];
+
+		double[] valuesRow = new double[data.GetLength(0)];
+		for (int r = 0; r < data.GetLength(0); r++)
+			valuesRow[r] = (double) data[r, priceCol] * Convert.ToInt32(data[r, stockCol]);
+
+		configs = configs.AppendValue(new ColumnConfig(DataType.DECIMAL, "Valor Total"));
+		data = data.AppendColumn(valuesRow);
+
+		Inventory.PrintData(
+			data,
+			configs,
+			null,
+			100,
+			null //Enumerable.Range(0, configs.Length).Where(c => !columnIndexes.Contains(c)).ToArray()
+			);
+	}
+
 	private static void Purge(Command command, string[] args)
 	{
 		Console.WriteLine("Las entradas que contengan un stock de 0 serán eliminadas.");
@@ -457,6 +500,8 @@ public static class Commands
 		Inventory.GetOutOfStock(args[0]);
 
 		Inventory.PrintTable(args[0]);
+
+		LogManager.AddLog(command, $"Valores de stock en 0 eliminados en la tabla \"{args[0]}\" de forma exitosa.");
 	}
 
 	private static void Show(Command command, string[] args)
@@ -498,6 +543,13 @@ public static class Commands
 		Console.WriteLine();
 
 		string[] files = Inventory.GetTables();
+
+		if (files.Length == 0)
+		{
+			Console.WriteLine("No hay tablas a mostrar. Para crear una tabla, usa el comando \"create\".");
+			return;
+		}
+
 		for (int i = 0; i < files.Length; i++)
 		{
 			string file = Path.GetFileName(files[i]);
@@ -570,8 +622,8 @@ public static class Commands
 		Formatter.DrawLine();
 		foreach (Command c in _commands.Values)
 		{
-			Formatter.WriteLine($"[{c.name}] - {c.description}");
-			Formatter.WriteLine($"	Ejemplo: {c.example}");
+			Console.WriteLine($"[{c.name}] - {c.description}");
+			Console.WriteLine($"	Ejemplo: {c.example}");
 		}
 	}
 

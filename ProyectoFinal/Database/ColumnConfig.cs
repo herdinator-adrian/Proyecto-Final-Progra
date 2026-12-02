@@ -41,8 +41,12 @@ public static class ColumnConfigExtensions
 	public static DataType[] ConfigToDataTypes(this ColumnConfig[] columnConfigs) => columnConfigs.Select(x => x.DataType).ToArray();
 	public static ColumnConfig[] DataTypesToConfig(this DataType[] dataTypes) => dataTypes.Select(x => new ColumnConfig(x, "")).ToArray();
 
-	public static int GetColumnIndexByName(ColumnConfig[] configs, string columnName)
+	public static int GetColumnIndexByName(this ColumnConfig[] configs, string columnName)
 	{
+		if (columnName.Length == 0)
+			throw new ArgumentException("El nombre dado está vacío.");
+		if (configs.Length == 0)
+			throw new ArgumentException($"Los tipos de dato dados están vacíos.");
 		try
 		{
 			return Enumerable.Range(0, configs.Length).First(c => configs[c].Name.ToLower().Trim() == columnName.ToLower().Trim());
@@ -50,6 +54,8 @@ public static class ColumnConfigExtensions
 		catch (Exception e) { throw new ArgumentException($"No parece haber una columna llamada {columnName} en los tipos de dato {configs.ColumnsToString()}"); }
 	}
 
+	public static bool ContainsDataType(this ColumnConfig[] columnConfigs, DataType dataType) =>
+		columnConfigs.Any(x => x.DataType == dataType);
 	public static bool ContainsUniqueOfDataType(this ColumnConfig[] columnConfigs, DataType dataType) =>
 		columnConfigs.Any(x => x.IsUnique && x.DataType == dataType);
 

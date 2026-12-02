@@ -41,12 +41,18 @@ public static class DataTypesExtensions
 
 	public static string DataToString(this DataType dataType, object data, bool userToSee = false)
 	{
+		if (data.GetType().GetDataType() != dataType)
+			throw new ArgumentException($"El tipo del dato {data}, {data.GetType()}, no es el mismo que {dataType.ToString()}.");
+
 		switch (dataType)
 		{
+			case DataType.STRING:
+				if (data.ToString()!.Length > 23)
+					throw new ArgumentException("La cadena de texto es demasiado larga para guardar. Asegura que sea menor de 24 caracteres.");
+				return data.ToString()!;
 			case DataType.ID:
 			case DataType.STOCK:
 			case DataType.INT:
-			case DataType.STRING:
 			case DataType.BOOL:
 			case DataType.DECIMAL:
 				return data.ToString()!;
@@ -56,7 +62,7 @@ public static class DataTypesExtensions
 				return DateTimeFormatter.FormatDatabaseDate((DateTime) data);
 		}
 
-		throw new NotImplementedException("No se ha implementado la conversión para este tipo de dato.");
+		throw new NotImplementedException("No se ha implementado la conversión a string para este tipo de dato.");
 	}
 
 	public static object ConvertDataByDataType(this DataType dataType, string data)
@@ -102,7 +108,7 @@ public static class DataTypesExtensions
 			DataType.INT => 0,
 			DataType.STRING => "",
 			DataType.BOOL => false,
-			DataType.DECIMAL => 1.0,
+			DataType.DECIMAL => 0.0,
 			DataType.DATETIME => DateTime.Now,
 			_ => ""
 		};
