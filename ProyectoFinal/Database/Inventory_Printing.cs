@@ -30,6 +30,12 @@ public partial class Inventory
 	/// <param name="data"></param>
 	public static void PrintData(object[,] data, ColumnConfig[]? dataTypes = null, int[]? rows = null, int rowsToShow = 100, int[]? columnsToPass = null)
 	{
+		if (data.GetLength(0) == 0 && dataTypes == null)
+		{
+			Console.WriteLine("No data.");
+			return;
+		}
+
 		// Set default column configs if none given.
 		if (dataTypes == null)
 		{

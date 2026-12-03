@@ -12,6 +12,7 @@ public enum DataType
 	STOCK,
 	STRING,
 	DECIMAL,
+	CURRENCY,
 	BOOL,
 	DATETIME,
 }
@@ -24,7 +25,8 @@ public static class DataTypesExtensions
 			[DataType.ID] = new[] { typeof(Guid) },
 			[DataType.INT] = new[] { typeof(int), typeof(short), typeof(long) },
 			[DataType.STOCK] = new[] { typeof(uint), typeof(ushort), typeof(ulong) },
-			[DataType.DECIMAL] = new[] { typeof(double), typeof(float), typeof(decimal) },
+			[DataType.DECIMAL] = new[] { typeof(double), typeof(float) },
+			[DataType.CURRENCY] = new[] { typeof(decimal) },
 			[DataType.STRING] = new[] { typeof(string) },
 			[DataType.BOOL] = new[] { typeof(bool) },
 			[DataType.DATETIME] = new[] { typeof(DateTime) }
@@ -59,6 +61,8 @@ public static class DataTypesExtensions
 				return data.ToString()!;
 			case DataType.DECIMAL:
 				return userToSee ? Math.Round(Convert.ToDouble(data), 2).ToString() : data.ToString();
+			case DataType.CURRENCY:
+				return data.ToString();
 			case DataType.DATETIME:
 				if (userToSee)
 					return DateTimeFormatter.FormatUserDate((DateTime) data);
@@ -87,8 +91,15 @@ public static class DataTypesExtensions
 				if (bool.TryParse(data, out bool boolN)) return boolN;
 				break;
 			case DataType.DECIMAL:
-				if (float.TryParse(data, out float floatN)) return (double)floatN;
 				if (double.TryParse(data, out double doubleN)) return doubleN;
+				break;
+			case DataType.CURRENCY:
+				if (decimal.TryParse(data, out decimal decimalN))
+				{
+					if (decimalN < 0)
+						decimalN = 0.0m;
+					return decimalN;
+				}
 				break;
 			case DataType.DATETIME:
 				try
@@ -112,6 +123,7 @@ public static class DataTypesExtensions
 			DataType.STRING => "",
 			DataType.BOOL => false,
 			DataType.DECIMAL => 0.0,
+			DataType.CURRENCY => 0.0m,
 			DataType.DATETIME => DateTime.Now,
 			_ => ""
 		};

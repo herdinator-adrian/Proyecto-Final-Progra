@@ -127,7 +127,12 @@ public static class Formatter
 		Console.WriteLine();
 
 		Console.Write("> ");
-		string answer = Console.ReadLine().Trim().ToLower();
+		string? answer = Console.ReadLine();
+		if (answer == null)
+			answer = "n";
+
+		answer = answer.Trim().ToLower();
+
 		if (defaultToNo && answer == "y")
 			return true;
 		else if (!defaultToNo && answer != "n")

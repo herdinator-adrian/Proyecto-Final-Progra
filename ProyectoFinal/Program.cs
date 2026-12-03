@@ -19,8 +19,12 @@ public class Program
 		{
 			Console.Write("> ");
 			string? input = Console.ReadLine();
+
 			if (input == null) continue;
+
 			input = input.Trim();
+
+			if (input.Length == 0) continue;
 
 			string[] splittedInput = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

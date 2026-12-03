@@ -131,24 +131,6 @@ public static class Helper
 		return data;
 	}
 
-	public static T[] RemoveValue<T>(this T[] arr, T value) where T : notnull
-	{
-		bool elementFound = false;
-		T[] data = new T[arr.Length - 1];
-
-		for (int i = 0; i < data.Length; i++)
-		{
-			if (arr[i].Equals(value))
-			{
-				elementFound = true;
-				continue;
-			}
-
-			data[elementFound ? i - 1 : i] = arr[i];
-		}
-		return data;
-	}
-
 	public static object[,] AppendColumn<T>(this object[,] mat, T[] col) where T : notnull => mat.InsertColumn(col, mat.GetLength(1));
 
 	public static object[,] InsertColumn<T>(this object[,] mat, T[] col, int colIndex = 0) where T : notnull

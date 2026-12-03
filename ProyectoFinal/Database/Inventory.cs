@@ -48,7 +48,7 @@ public partial class Inventory
 			},
 			{
 				-3,
-				new ColumnConfig(DataType.DECIMAL, "Precio", true, false)
+				new ColumnConfig(DataType.CURRENCY, "Precio", true, false)
 			},
 			{
 				-2,
@@ -223,13 +223,14 @@ public partial class Inventory
 		(object[,] data, _) = GetData(name);
 
 		object[][] allData = data.ToArrayOfArrays();
-		object[][] keep = new object[allData.Length - rows.Length][];
 
 		for (int i = 0; i < rows.Length; i++)
 		{
 			if (!allData.InRange(rows[i]))
 				throw new ArgumentException($"Una de las filas elegidas para eliminar {rows[i]} está fuera de rango de los datos de {name}");
 		}
+
+		object[][] keep = new object[allData.Length - rows.Length][];
 
 		int j = 0;
 		for (int i = 0; i < allData.Length; i++)
@@ -242,8 +243,6 @@ public partial class Inventory
 		}
 
 		object[,] result = keep.ToMatrix();
-
-		result.Print();
 
 		OverrideData(name, result);
 

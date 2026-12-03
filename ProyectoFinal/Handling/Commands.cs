@@ -311,7 +311,7 @@ public static class Commands
 			return;
 		}
 
-		Console.WriteLine($"\"{commandKey}\" is not a command.");
+		Console.WriteLine($"\"{commandKey}\" no es un comando.");
 	}
 
 	private static void CommandMiddleware(Command command, string[] args)
@@ -488,11 +488,11 @@ public static class Commands
 		int priceCol = columnIndexes[0];
 		int stockCol = columnIndexes[1];
 
-		double[] valuesRow = new double[data.GetLength(0)];
+		decimal[] valuesRow = new decimal[data.GetLength(0)];
 		for (int r = 0; r < data.GetLength(0); r++)
-			valuesRow[r] = Math.Round((double) data[r, priceCol] * Convert.ToInt32(data[r, stockCol]));
+			valuesRow[r] = (decimal) data[r, priceCol] * Convert.ToInt32(data[r, stockCol]);
 
-		configs = configs.AppendValue(new ColumnConfig(DataType.DECIMAL, "Valor_Total"));
+		configs = configs.AppendValue(new ColumnConfig(DataType.CURRENCY, "Valor_Total"));
 		data = data.AppendColumn(valuesRow);
 
 		Inventory.PrintData(
@@ -506,7 +506,7 @@ public static class Commands
 		Console.WriteLine();
 		Console.WriteLine("El valor final y total del conjunto de productos es:");
 		Console.WriteLine();
-		Console.WriteLine(Math.Round(valuesRow.Sum(), 2) + "$");
+		Console.WriteLine(valuesRow.Sum() + "$");
 		Console.WriteLine();
 	}
 
