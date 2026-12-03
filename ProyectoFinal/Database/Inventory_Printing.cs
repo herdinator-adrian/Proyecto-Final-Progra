@@ -46,7 +46,7 @@ public partial class Inventory
 		   .ToArray();
 
 		// Set the number of columns and rows for display.
-		int[] columns = Enumerable.Range(0, data.GetLength(1)).Where(x => !columnsToPass.Contains(x)).ToArray();
+		int[] columns = Enumerable.Range(0, data.GetLength(1)).ToArray();
 		if (rows == null)
 			rows = Enumerable.Range(0, data.GetLength(0)).ToArray();
 
@@ -96,7 +96,16 @@ public partial class Inventory
 		}
 
 		object[][] arrOfArrs = data.ToArrayOfArrays();
-		for (int r = Math.Clamp(data.GetLength(0) - rowsToShow, 0, data.GetLength(0) - 1); r < arrOfArrs.Length; r++)
+		rowsToShow = Math.Clamp(rowsToShow, -arrOfArrs.Length, arrOfArrs.Length);
+
+		if (rowsToShow == 0)
+			return;
+		else if (rowsToShow < 0)
+			arrOfArrs = arrOfArrs[..Math.Abs(rowsToShow)];
+		else
+			arrOfArrs = arrOfArrs[^rowsToShow..];
+
+		for (int r = 0; r < arrOfArrs.Length; r++)
 		{
 			Console.WriteLine();
 			WriteRowData(dataTypes, arrOfArrs[r]);

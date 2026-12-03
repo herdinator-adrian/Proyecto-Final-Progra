@@ -18,11 +18,11 @@ public class LogManager
 
 		string? directory = Path.GetDirectoryName(logsPath);
 		if (directory != null)
-		{
 			Directory.CreateDirectory(directory);
-		}
+		if (!File.Exists(logsPath))
+			FileManager.CreateFile(logsPath);
 
-		File.AppendAllText(logsPath, notification + Environment.NewLine);
+		FileManager.AddToFile(logsPath, notification);
 
 		CleanLogs();
 
@@ -32,7 +32,7 @@ public class LogManager
 
 	private static void CleanLogs()
 	{
-		string[] logs = FileManager.ReadFile(logsPath).Split("\n");
+		string[] logs = FileManager.ReadFile(logsPath).Split("\n", StringSplitOptions.RemoveEmptyEntries);
 		if (logs.Length < maxLogsToSave)
 			return;
 
@@ -54,10 +54,11 @@ public class LogManager
 		string[] logs = FileManager.ReadFile(logsPath).Split("\n", StringSplitOptions.RemoveEmptyEntries);
 
 		logsToShow = Math.Min(Math.Min(logsToShow, logs.Length), maxLogsToShow);
-		if (logsToShow >= logs.Length) logsToShow = logs.Length;
+		if (logsToShow > logs.Length) logsToShow = logs.Length;
 
-		string result = string.Join("\n", logs[^logsToShow..]);
+		string result = string.Join("\n", logs[^(logsToShow)..]);
 
+		Console.WriteLine();
 		Console.WriteLine(result);
 	}
 

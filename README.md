@@ -1,6 +1,6 @@
-# Inventory Management System
+# Sistema de Gestión de Inventario en TXT
 
-Sistema de gestión de inventario desarrollado en C# que permite administrar tablas de datos mediante una interfaz de consola. Permite crear tablas personalizadas, almacenar información, modificar registros, gestionar existencias y realizar búsquedas.
+Sistema de gestión de inventario desarrollado en C# que permite administrar tablas de datos mediante una interfaz de consola, guardando los datos en archivos txt. Permite crear tablas personalizadas, almacenar información, modificar registros, gestionar existencias y realizar búsquedas.
 
 ## Tipos de datos
 

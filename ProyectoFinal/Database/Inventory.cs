@@ -128,6 +128,9 @@ public partial class Inventory
 	/// <param name="table"></param>
 	public static void AddData(string name, object[,] table)
 	{
+		if (table.GetLength(0) == 0)
+			return;
+
 		string path = GetPath(FileManager.AsTxt(name));
 		
 		if (!File.Exists(path))
@@ -240,9 +243,11 @@ public partial class Inventory
 
 		object[,] result = keep.ToMatrix();
 
-		OverrideData(name, keep.ToMatrix());
+		result.Print();
 
-		return keep.ToMatrix();
+		OverrideData(name, result);
+
+		return result;
 	}
 
 	/// <summary>

@@ -48,6 +48,8 @@ public static class Formatter
 		Console.WriteLine();
 
 		Write(text, animated, animationSpeed);
+
+		Console.WriteLine();
 	}
 
 	/// <summary>
@@ -146,6 +148,7 @@ public static class Formatter
 				Thread.Sleep(textWriteAnimationPause);
 			Console.Write("-");
 		}
+		Console.WriteLine();
 	}
 
 	#region HELPER

@@ -3,15 +3,13 @@ using ProyectoFinal.Database.Data;
 using ProyectoFinal.Extensions;
 using ProyectoFinal.Formatting;
 using ProyectoFinal.Handling.Logs;
-using System.Data.Common;
-using System.Xml.Linq;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace ProyectoFinal.Handling;
 
 public struct Command
 {
 	public required string name;
+	public required string nomenclature;
 	public required string description;
 	public string example;
 	public required int minArgs, maxArgs;
@@ -35,6 +33,7 @@ public static class Commands
 			"create", new Command
 			{
 				name = "create",
+				nomenclature = "create <nombre> <tiposDeDatos>",
 				description = "Crea una nueva tabla con los tipos de datos dados y permite dar un nombre a cada columna.",
 				minArgs = 2,
 				maxArgs = 2,
@@ -51,6 +50,7 @@ public static class Commands
 			"override", new Command
 			{
 				name = "override",
+				nomenclature = "override <nombre> <datos>",
 				description = "Reemplaza completamente los datos de una tabla con otros.",
 				minArgs = 2,
 				maxArgs = 100,
@@ -67,6 +67,7 @@ public static class Commands
 			"add", new Command
 			{
 				name = "add",
+				nomenclature = "add <nombre> <datos>",
 				description = "Añade una fila o varias en una tabla seleccionada con los datos dados. Los datos tienen que ser del mismo tipo de la tabla.",
 				minArgs = 2,
 				maxArgs = 100,
@@ -83,6 +84,7 @@ public static class Commands
 			"update", new Command
 			{
 				name = "update",
+				nomenclature = "update <nombre> <datos> <fila> <columna>",
 				description = "Reemplaza el valor de un dato, determinado con el índice de fila y columna, por uno dado. El valor dado tiene que ser del mismo tipo que el de la columna.",
 				minArgs = 4,
 				maxArgs = 4,
@@ -103,6 +105,7 @@ public static class Commands
 			"delete", new Command
 			{
 				name = "delete",
+				nomenclature = "delete <nombre> (<fila>) (<comparación> <valorParaComparar> <columna>)",
 				description = "Borra filas determinadas de una tabla.",
 				minArgs = 2,
 				maxArgs = 4,
@@ -131,6 +134,7 @@ public static class Commands
 			"stock", new Command
 			{
 				name = "stock",
+				nomenclature = "stock <nombre> <valorDeStock> <añadirValor> (<fila>) (<comparación> <valorParaComparar> <columna>)",
 				description = "Modifica el valor de stock de una o varias filas en una tabla.",
 				minArgs = 4,
 				maxArgs = 6,
@@ -167,6 +171,7 @@ public static class Commands
 			"total_value", new Command
 			{
 				name = "total_value",
+				nomenclature = "total_value <nombre>",
 				description = "Muestra el valor total del inventario de cada producto en una tabla (precio * stock).",
 				minArgs = 1,
 				maxArgs = 1,
@@ -181,6 +186,7 @@ public static class Commands
 			"purge", new Command
 			{
 				name = "purge",
+				nomenclature = "purge <nombre>",
 				description = "Borra todas las filas que tienen el valor de stock en 0.",
 				minArgs = 1,
 				maxArgs = 1,
@@ -195,6 +201,7 @@ public static class Commands
 			"search", new Command
 			{
 				name = "search",
+				nomenclature = "search <nombre> <comparación> <valorParaComparar> <columna>",
 				description = "Busca comparando un valor con los valores de una determinada columna en una tabla, mostrando todas las filas que coinciden.",
 				minArgs = 4,
 				maxArgs = 4,
@@ -215,6 +222,7 @@ public static class Commands
 			"search_all", new Command
 			{
 				name = "search_all",
+				nomenclature = "search_all <nombre> <valorParaComparar>",
 				description = "Busca comparando un valor con los valores de todas las columnas de una tabla, mostrando todas las filas que coinciden. Solo escoge los valores exactamente iguales.",
 				minArgs = 2,
 				maxArgs = 2,
@@ -231,6 +239,7 @@ public static class Commands
 			"show", new Command
 			{
 				name = "show",
+				nomenclature = "show <nombre> <últimasFilasAMostrar> <columnasAExcluir>",
 				description = "Muestra de una forma organizada los datos de una tabla.",
 				minArgs = 1,
 				maxArgs = 3,
@@ -250,6 +259,7 @@ public static class Commands
 			"tables", new Command
 			{
 				name = "tables",
+				nomenclature = "tables",
 				description = "Muestra una vista de todas las tablas que se han creado.",
 				minArgs = 0,
 				maxArgs = 0,
@@ -264,11 +274,12 @@ public static class Commands
 			"logs", new Command
 			{
 				name = "logs",
+				nomenclature = "logs <últimoCambiosAMostrar>",
 				description = "Muestra los últimos cambios que se han hecho a la base de datos con fecha y hora.",
 				minArgs = 0,
 				maxArgs = 1,
 				argsDescription = """
-				ultimosCambiosAMostrar - (opcional) [entero] (e.g. 5) {Mostrará los últimas n cambios.}
+				últimosCambiosAMostrar - (opcional) [entero] (e.g. 5) {Mostrará los últimas n cambios.}
 				""",
 				example = "logs 5",
 				Action = Logs,
@@ -278,6 +289,7 @@ public static class Commands
 			"help", new Command
 			{
 				name = "help",
+				nomenclature = "help <comando>",
 				description = "Despliega un menú de información sobre los comandos.",
 				minArgs = 0,
 				maxArgs = 1,
@@ -396,7 +408,7 @@ public static class Commands
 		if (args.Length != 2 && args.Length != 4)
 			throw new ArgumentException("Elige una sobrecarga en este comando.");
 
-		int[] rows = new int[] {}; object[,] data = new object[,] {};
+		int[] rows = new int[0]; object[,] data = new object[,] {};
 		if (args.Length == 2)
 		{
 			rows = args[1].ParseArrayToInt();
@@ -478,9 +490,9 @@ public static class Commands
 
 		double[] valuesRow = new double[data.GetLength(0)];
 		for (int r = 0; r < data.GetLength(0); r++)
-			valuesRow[r] = (double) data[r, priceCol] * Convert.ToInt32(data[r, stockCol]);
+			valuesRow[r] = Math.Round((double) data[r, priceCol] * Convert.ToInt32(data[r, stockCol]));
 
-		configs = configs.AppendValue(new ColumnConfig(DataType.DECIMAL, "Valor Total"));
+		configs = configs.AppendValue(new ColumnConfig(DataType.DECIMAL, "Valor_Total"));
 		data = data.AppendColumn(valuesRow);
 
 		Inventory.PrintData(
@@ -490,6 +502,12 @@ public static class Commands
 			100,
 			null //Enumerable.Range(0, configs.Length).Where(c => !columnIndexes.Contains(c)).ToArray()
 			);
+
+		Console.WriteLine();
+		Console.WriteLine("El valor final y total del conjunto de productos es:");
+		Console.WriteLine();
+		Console.WriteLine(Math.Round(valuesRow.Sum(), 2) + "$");
+		Console.WriteLine();
 	}
 
 	private static void Purge(Command command, string[] args)
@@ -581,11 +599,14 @@ public static class Commands
 			{
 				Formatter.WriteSubtitle(c.name);
 				Console.WriteLine(c.description);
+				Console.WriteLine();
+				Console.WriteLine(c.nomenclature);
 				Formatter.DrawLine();
-				Formatter.WriteLine("Argumentos:");
-				Console.WriteLine(c.argsDescription);
+				Formatter.WriteLine("Argumentos:", false);
+				Formatter.WriteLine(c.argsDescription, false);
 				Formatter.DrawLine();
-				Console.WriteLine($"	[Ejemplo]: {c.example}");
+				Console.WriteLine();
+				Console.WriteLine($"[Ejemplo]: {c.example}");
 			}
 			else
 			{
@@ -622,8 +643,8 @@ public static class Commands
 		Formatter.DrawLine();
 		foreach (Command c in _commands.Values)
 		{
-			Console.WriteLine($"[{c.name}] - {c.description}");
-			Console.WriteLine($"	Ejemplo: {c.example}");
+			Formatter.WriteLine($"[{c.name}] - {c.description}", false);
+			Formatter.WriteLine($"	Ejemplo: {c.example}", false);
 		}
 	}
 

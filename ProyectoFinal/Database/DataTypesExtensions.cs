@@ -41,6 +41,8 @@ public static class DataTypesExtensions
 
 	public static string DataToString(this DataType dataType, object data, bool userToSee = false)
 	{
+		if (data == null)
+			throw new NullReferenceException("El dato dado es nulo.");
 		if (data.GetType().GetDataType() != dataType)
 			throw new ArgumentException($"El tipo del dato {data}, {data.GetType()}, no es el mismo que {dataType.ToString()}.");
 
@@ -54,8 +56,9 @@ public static class DataTypesExtensions
 			case DataType.STOCK:
 			case DataType.INT:
 			case DataType.BOOL:
-			case DataType.DECIMAL:
 				return data.ToString()!;
+			case DataType.DECIMAL:
+				return userToSee ? Math.Round(Convert.ToDouble(data), 2).ToString() : data.ToString();
 			case DataType.DATETIME:
 				if (userToSee)
 					return DateTimeFormatter.FormatUserDate((DateTime) data);

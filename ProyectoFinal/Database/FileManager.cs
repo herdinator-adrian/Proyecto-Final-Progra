@@ -9,7 +9,8 @@ public class FileManager
 	{
 		// Crear el archivo.
 		StreamWriter file = File.CreateText(path);
-		file.WriteLine(content);
+		if (content.Length > 0)
+			file.WriteLine(content);
 		file.Close();
 	}
 
