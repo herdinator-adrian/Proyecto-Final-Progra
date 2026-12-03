@@ -300,6 +300,21 @@ public static class Commands
 				Action = Help,
 			}
 		},
+		{
+			"exit", new Command
+			{
+				name = "exit",
+				nomenclature = "exit",
+				description = "Cierra el programa.",
+				minArgs = 0,
+				maxArgs = 0,
+				argsDescription = """
+				No necesita argumentos
+				""",
+				example = "exit",
+				Action = Exit,
+			}
+		},
 	};
 
 
@@ -617,7 +632,15 @@ public static class Commands
 
 		Formatter.WriteSubtitle("Tipos de datos");
 		Console.WriteLine("""
-		- int: números enteros. 
+		- id: guid único
+
+			Ejemplo: 6c8406d5-b9b8-4eab-92e9-53612a4f9dd6
+		
+		- int: números enteros positivos y negativos 
+
+			Ejemplo: -12
+		
+		- stock: números enteros positivos (el mínimo es 0)
 
 			Ejemplo: 12
 
@@ -625,7 +648,11 @@ public static class Commands
 
 			Ejemplo: Hola
 
-		- decimal: números decimales 
+		- decimal: números decimales positivos y negativos
+
+			Ejemplo: -4.5
+		
+		- currency: números decimales positivos (el mínimo es 0)
 
 			Ejemplo: 4.5
 
@@ -648,7 +675,7 @@ public static class Commands
 		}
 	}
 
-	public static void Exit() => Environment.Exit(0);
+	public static void Exit(Command command, string[] args) => Environment.Exit(0);
 
 	#region Helper
 

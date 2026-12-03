@@ -344,7 +344,7 @@ public partial class Inventory
 
 		if (!dataTypes.InRange(colIndex))
 			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
-		if (!table.InRange(0, colIndex))
+		if (0 > colIndex && colIndex >= table.GetLength(1))
 			throw new ArgumentException($"El índice {colIndex} en columnas está fuera de rango en la tabla {name}.");
 
 		object[] values = new object[table.GetLength(0)];
@@ -669,7 +669,7 @@ public partial class Inventory
 	{
 		if (dataType.Length != table.GetLength(1))
 		{
-			throw new ArgumentException("El rango de los tipos de datos no coincide con el rango de datos dados.");
+			throw new ArgumentException($"El rango de los tipos de datos {dataType.Length} no coincide con el rango de datos dados {table.GetLength(0)}.");
 		}
 
 		for (int r = 0; r < table.GetLength(0); r++)
